@@ -1216,11 +1216,18 @@ class AccessLog:
     """access.log, a line per request. Beyond LOG_LIMIT it moves to access.log.1 (and the one before that goes), and in
     both only the lines of the last LOG_DAYS days are kept: the older ones go at
     the server's start and at every rotation, by size or at the first request of a new day, as a server may run for
-    months without filling 5 MB. With the log turned off too, so that what an earlier server wrote goes in time."""
+    months without filling 5 MB. With the log turned off too, so that what an earlier server wrote goes in time.
+
+    background (the server's): a request's line is queued and written by a thread of the log's own, the lines that
+    came meanwhile in one write, so a connection never waits on the disk. Where each write takes its moment (a virus
+    scanner looking at the file at every open, on Windows), lines written one by one under the lock kept every
+    connection open behind them, until a burst of requests from one address, a page's covers, was answered "busy".
+    flush waits for the queue to be written; the server does at its shutdown (Server.settle)."""
 
     AGAIN = 3600  # seconds before the old lines are tried again, when a file couldn't be changed
 
-    def __init__(self, enabled: bool = False, today: Callable[[], date] = date.today, log: Callable[[str], None] = print) -> None:
+    def __init__(self, enabled: bool = False, today: Callable[[], date] = date.today, log: Callable[[str], None] = print,
+                 background: bool = False) -> None:
         self.enabled = enabled
         self._today = today
         self._log = log  # the server's log, for a line that couldn't be written
@@ -1228,6 +1235,13 @@ class AccessLog:
         self._done: date | None = None  # the day the old lines last went from both files
         self._again = 0.0  # after a file that couldn't be changed, not tried before this (time.monotonic())
         self._unwritten = False  # a line couldn't be written: said once in the server's log, until one can
+        self._background = background
+        self._queued = threading.Condition()  # guards _waiting and _writing, and wakes the writer and flush
+        self._waiting: list[tuple[Path, str]] = []  # lines not written yet, with the file each goes to, in their order
+        self._writing = False  # the writer has taken lines and is writing them
+        self._writer: threading.Thread | None = None
+        self._closed = False  # close: the writer ends once the queue is written, and later lines are written at once
+        self._writer_failed = False  # the writer's own failure, said once in the server's log
         self._old_lines_go()  # the server's start: nobody else has this yet
 
     def _old_lines_go(self) -> None:
@@ -1262,14 +1276,60 @@ class AccessLog:
         request, referer, agent = (_quoted(_cut(text, FIELD_MOST[field])) for field, text in
                                    (("request", masked(request_line)), ("referer", masked(referer or "-")), ("agent", agent or "-")))
         line = f'{_field(ip)} - {who} [{when}] "{request}" {status} {_field(str(size or "-"))} "{referer}" "{agent}"'
+        path = access_log_file()  # where it goes is the request's, not the moment the writer gets to it
+        with self._queued:
+            queued = self._background and not self._closed
+            if queued:
+                self._waiting.append((path, line))
+                if self._writer is None or not self._writer.is_alive():
+                    self._writer = threading.Thread(target=self._write_on, name="access log", daemon=True)
+                    self._writer.start()
+                self._queued.notify_all()
+        if not queued:
+            self._append(path, [line])
+
+    def flush(self, timeout: float = 5.0) -> bool:
+        """Waits until every queued line is written (or couldn't be): True, or False after timeout seconds."""
+        with self._queued:
+            return self._queued.wait_for(lambda: not self._waiting and not self._writing, timeout)
+
+    def close(self) -> None:
+        """The writer ends once what is queued is written; a line that comes after is written at once."""
+        with self._queued:
+            self._closed = True
+            self._queued.notify_all()
+
+    def _write_on(self) -> None:
+        """The writer: whatever is queued, in one write to each file, in the order it came; until close."""
+        while True:
+            with self._queued:
+                self._queued.wait_for(lambda: self._waiting or self._closed)
+                if not self._waiting:  # closed, and nothing left
+                    return
+                taken, self._waiting, self._writing = self._waiting, [], True
+            try:
+                for path in dict.fromkeys(p for p, _ in taken):
+                    self._append(path, [line for p, line in taken if p == path])
+            except Exception as e:  # noqa: BLE001 - the writer goes on: a line it couldn't write mustn't stop the next
+                if not self._writer_failed:
+                    self._log(f"The access log's writer failed ({type(e).__name__}): its lines are lost until it can write again.")
+                self._writer_failed = True
+            else:
+                self._writer_failed = False
+            finally:
+                with self._queued:
+                    self._writing = False
+                    self._queued.notify_all()
+
+    def _append(self, path: Path, lines: list[str]) -> None:
         with self._lock:
             try:
-                if append_log(access_log_file(), line, LOG_LIMIT):
+                if append_log(path, lines, LOG_LIMIT):
                     self._done = None  # a rotation: the older file keeps only the last LOG_DAYS days too
                     self._old_lines_go()
             except OSError as e:  # a full disk, or the file held by another program on Windows: the request was answered
                 if not self._unwritten:  # said once, until a line is written again
-                    self._log(f"{access_log_file()} can't be written ({e.strerror or type(e).__name__}): requests aren't "
+                    self._log(f"{path} can't be written ({e.strerror or type(e).__name__}): requests aren't "
                               "logged until it can be. The alarms still see them.")
                 self._unwritten = True
             else:

@@ -5,6 +5,7 @@ What changed in each version of Hylly, the newest first. How each part works is 
 
 ## Unreleased
 
+- A server whose access log is slow to write, as where a virus scanner looks at the file each time (on Windows), no longer keeps connections open while it writes: a page asking for many covers at once had some answered "busy". The log's lines are written a moment after the answers, and a server that shuts down waits a few seconds for the last of them.
 - On Windows, a command or the server reading the library's marker just as another program writes it waits a
   moment for it, instead of saying the marker can't be read.
 - A title's details, your lists and bookmarks fill the screen on a phone or a tablet, with *‹ Library* at the top, and open

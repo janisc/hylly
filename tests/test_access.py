@@ -9,6 +9,7 @@ import os
 import re
 import sys
 import threading
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -885,6 +886,30 @@ def test_through_tailscale_serve_a_tailnet_device_is_inside_and_through_funnel_a
         srv.shutdown()
 
 
+def test_a_slow_access_log_keeps_no_connection_open_and_every_line_comes(library, monkeypatch):
+    """A write to access.log that takes its moment, as where a virus scanner looks at the file at every open (on
+    Windows), never keeps a connection open: a burst from one address, more than PER_ADDRESS, is answered, none of it
+    "busy"; and once the server has shut down, every request's line is there, once. (This computer is no trusted proxy
+    here, so PER_ADDRESS counts its connections. Neighbouring lines may come in either order: each is queued as its
+    answer goes, by the thread that gave it.)"""
+    real = access.append_log
+
+    def slow(*args, **kwargs):
+        time.sleep(0.05)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(access, "append_log", slow)
+    many = serve.Server.PER_ADDRESS + 8
+    srv, client = start(library, access_log=True, proxies=())
+    try:
+        answers = [client.get("/opds", params={"n": str(i)}).status_code for i in range(many)]  # no login: 401 each
+    finally:
+        srv.shutdown()
+    assert set(answers) == {401}
+    lines = access.access_log_file().read_text(encoding="utf-8").splitlines()
+    assert sorted(int(re.search(r"\?n=(\d+) ", line)[1]) for line in lines) == list(range(many))
+
+
 def test_access_log(library):
     access.add_user("reader", "correct horse")
     srv, client = start(library, access_log=True)
@@ -901,7 +926,7 @@ def test_access_log(library):
     combined = re.compile(r'^127\.0\.0\.1 - (\S+) \[\d\d/\w{3}/\d{4}:\d\d:\d\d:\d\d [+-]\d{4}\] "([^"]*)" (\d{3}) (\S+) "[^"]*" "([^"]*)"$')
     parsed = [combined.match(line) for line in lines]
     assert all(parsed), lines
-    # each line is written as its answer goes, by the thread that gave it: in the order they ended, not always as asked
+    # each line is queued as its answer goes, by the thread that gave it: in the order they ended, not always as asked
     (found,) = [p for p in parsed if p[3] == "200"]
     assert found.groups()[:3] == ("reader", "GET /opds/search?q=novel HTTP/1.1", "200") and found[5] == "KOReader/2026.07"
     assert sorted(p.group(1, 3) for p in parsed if p[3] != "200") == [

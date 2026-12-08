@@ -545,12 +545,23 @@ class Handler(BaseHTTPRequestHandler):
         """The whole request has come: from here on the answer takes as long as it takes."""
         self._incoming.done = True
         self.connection.settimeout(self.timeout)
-    UNLOGGED = ("/ping", "/server/status", "/healthz")  # the pages' own checks, every minute or every few seconds, and a health check's
+        answering = getattr(self.server, "answering", None)  # a shutdown waits for it (Server.settle)
+        if answering:
+            answering(self, True)
+    UNLOGGED =("/ping", "/server/status", "/healthz")  # the pages' own checks, every minute or every few seconds, and a health check's
 
     def log_message(self, fmt, *args) -> None:  # quiet: requests go to the access log instead
         pass
 
     def handle_one_request(self) -> None:
+        try:
+            self._handle_one_request()
+        finally:  # its log line is queued: a shutdown waiting for the requests being answered needn't wait for this one
+            answered = getattr(self.server, "answering", None)  # a Server's; a stand-in server in a test has none
+            if answered:
+                answered(self, False)
+
+    def _handle_one_request(self) -> None:
         self._status, self._length, self._user, self._renewal, self._sent = None, None, None, None, set()
         self._paced = False  # its 429 is a person's changes a minute (_personal), not a lockout (_note)
         self._url = None  # the address, split (parse_request); None when the request had none that could be read
@@ -3132,6 +3143,8 @@ class Server(ThreadingHTTPServer):
         self._turned_away: queue.Queue = queue.Queue(self.BUSY_HELD)  # for _turn_away; None wakes it to look at _closing
         self._turning_away: threading.Thread | None = None
         self._closing = threading.Event()  # the server has closed: _turn_away ends
+        self._answering: set = set()  # the handlers whose request has come and whose log line isn't queued yet (answering)
+        self._settle_by: float | None = None  # a stop's one deadline for them (settle)
         super().__init__(server_address, *args, **kwargs)
 
     def server_bind(self) -> None:
@@ -3252,8 +3265,46 @@ class Server(ThreadingHTTPServer):
             pass
         self.shutdown_request(request)
 
+    SETTLE = 5.0  # seconds a stop waits, at most, for the requests being answered: one wait for the server, however often asked
+    FLUSH = 5.0  # and then, at most, for the access log's queue: a time of its own, as a slow answer may have used up SETTLE
+
+    def answering(self, handler, now: bool) -> None:
+        """A connection whose request has come in full (Handler._request_in, now True) until its log line is queued
+        (Handler.handle_one_request, False): what a stop waits for. Not one that hasn't sent its request yet, an idle
+        browser's connection made ahead, which may never send one."""
+        with self._open_lock:
+            (self._answering.add if now else self._answering.discard)(handler)
+
+    def settle(self) -> bool:
+        """Waits until no request is being answered (answering) and the access log has written what they queued: True,
+        or False when SETTLE, and then FLUSH, ran out. A request's log line is queued after its answer has gone out
+        (Handler), so a stop that didn't wait could end the process, or let whoever reads the log next, before the line
+        was there. The first call sets the deadline (shutdown, then server_close), so a request that takes its time
+        costs a stop SETTLE once."""
+        with self._open_lock:
+            if self._settle_by is None:
+                self._settle_by = time.monotonic() + self.SETTLE
+            end = self._settle_by
+        while True:
+            with self._open_lock:
+                idle = not self._answering
+            if idle or time.monotonic() >= end:
+                break
+            time.sleep(0.005)
+        log = getattr(self.RequestHandlerClass, "access_log", None)
+        written = log.flush(self.FLUSH) if isinstance(log, access.AccessLog) else True
+        return idle and written
+
+    def shutdown(self) -> None:
+        super().shutdown()
+        self.settle()
+
     def server_close(self) -> None:
-        super().server_close()
+        super().server_close()  # the port first: a new connection is refused at once, not left waiting while this settles
+        self.settle()
+        log = getattr(self.RequestHandlerClass, "access_log", None)
+        if isinstance(log, access.AccessLog):
+            log.close()  # its writer ends; a line that still comes is written at once
         self._closing.set()  # the busy answers' thread ends (_turn_away): it looks between its short waits, and one
         with contextlib.suppress(queue.Full):  # waiting for a connection is woken; a full queue means it isn't waiting
             self._turned_away.put_nowait(None)
@@ -3298,7 +3349,7 @@ def make_server(root: Path, host: str, port: int, *, access_log: bool = False, p
         "root": root, "catalog": library.Catalog(root, say=lambda m: _stamp(m), failed=lambda e, what, said: tell_failure(e, what, said)),
         "last_request": last, "stats": dashboard.Stats(),
         "editors_secret": secrets.token_bytes(32), "server_key": secrets.token_urlsafe(24), "gate": gate, "watch": watch,
-        "access_log": access.AccessLog(access_log, log=lambda m: _stamp(m)), "ereader": library.ereader_feed(), "proxy_header": proxy_header, "library_name": library_name(),
+        "access_log": access.AccessLog(access_log, log=lambda m: _stamp(m), background=True), "ereader": library.ereader_feed(), "proxy_header": proxy_header, "library_name": library_name(),
         "source_url": source_url(),
         "people": people.People(person_told), "personal_secret": secrets.token_bytes(32), "decisions": reports.Decisions(),
         "hosts": hosts or Hosts(), "proxies": tuple(proxies), "address": address, "noted": Noted(noted),
