@@ -14,7 +14,8 @@ library page does, a second between requests; none of it is documented, so a cha
   and the page's own form, LIMIT items a page, newest first (the page asks 5; 100 are answered as well). Each item: its
   entitlement id, title, bundle (subTitle), contentId and its purchase (productEntitlementId, shared by a bundle's
   items); no files. contentId is the machine name the order API gave the item (its subproduct's), but where that had a
-  "-" or capitals: those come changed ("-" as "___"), which remap reads back.
+  "-" or capitals: those come changed ("-" as "___"), which remap reads back. A large library's list may come a few
+  items short of the count it gives, some of them on two pages (SHORT_OK).
 - A page as the router asks for it (RSC: 1) wants Next.js's check value, _rsc: asked without it, the site sends the
   request on to the same page with it (a 307), the same value for every page Hylly asks for, which is kept for the rest
   of the run (HumbleClient.rsc).
@@ -59,6 +60,13 @@ BASE_URL = "https://www.humblebundle.com"
 PAUSE = 1.0  # seconds between requests, however many downloads ask for fresh links at once
 LIMIT = 100  # items a page of the library's list
 MOST_PAGES = 1000  # of the list, whatever it says: 100,000 items
+# Humble's list may come a few items short of the count it gives: its pages are newest first, and a bundle's items
+# share a date, so a page asked for may shift (an item on two pages, another on none), and the list is read again
+# then. Still short by at most SHORT_OK of the items it counts, or SHORT_FEW in a small library, a run goes on without
+# them, its titles in the newest snapshot kept as it had them (keep_back), and says so: those few cost a run nothing.
+# Any shorter stops it: a list Hylly misreads (Humble's site changed) comes shorter by far
+SHORT_OK = 0.01
+SHORT_FEW = 3
 LIST, LINK = "filterUserLibrary", "getSignedUrlsForEntitlements"  # the page's server actions, by their names
 LINK_EARLY = 3600.0  # seconds before a set of links expires that it is asked for anew, as the page does
 
@@ -97,6 +105,7 @@ class HumbleClient:
         # site has said it: "" for requests with none of the router's headers it goes by, as Hylly's are
         self.actions = Actions(self)
         self.listed: dict[str, list[dict]] = {}  # each purchase's items as the list gave them, by purchase id
+        self.short: Short | None = None  # how short the last order_keys' list was, within SHORT_OK; None: whole
         self.unread_pages = 0  # the purchases whose page held no list of its files, in the last orders()
 
     def __enter__(self) -> HumbleClient:
@@ -132,34 +141,58 @@ class HumbleClient:
     def order_keys(self) -> list[str]:
         """Your purchases, newest first, by Humble's id for each (productEntitlementId), the login checked first; each
         one's items kept (listed) for orders. Every page of the list is read, up to the last it names; a page with
-        nothing new on it ends it too (a list that goes round). A list that can't be the whole of your library stops it,
-        rather than give a poorer one: pages without their counts, fewer items than it says it has, an item with files
-        but no contentId (the machine name every title's id is made of), or items with no files at all."""
+        nothing new on it ends it too (a list that goes round). A list short of the items it says it has, where an
+        item came twice on its pages (pages that shifted), is read once more, its items merged in by their ids, until it
+        is whole (a purchase found only then comes last). One still short by at most SHORT_OK goes on, how short kept
+        (short) for the run to say. A list that can't be the whole of your library stops it, rather than give a poorer
+        one: pages without their counts, shorter than that, an item with files but no contentId (the machine name every
+        title's id is made of), or items with no files at all."""
         self.check()
         listed: dict[str, dict[str, dict]] = {}
-        seen: set[str] = set()
-        page, pages, total = 1, 1, 0
-        while page <= min(pages, MOST_PAGES):
-            answer = self.actions.call(LIST, "/home/library", files=_list_form(page), what="your library's list")
-            results = answer.get("results") if isinstance(answer, dict) else None
-            paging = answer.get("pagination") if isinstance(answer, dict) else None
-            if (not isinstance(results, list) or not isinstance(paging, dict) or answer.get("success") is False
-                    or not isinstance(paging.get("totalPages"), int) or not isinstance(paging.get("totalDocs"), int)):
-                raise ShopError(CHANGED.format("its library's list"))
-            new = [r for r in _list(results) if _text(r.get("id")) and r["id"] not in seen]
-            if page > 1 and not new:
+        seen: set[str] = set()  # the items' ids, of both readings
+        total = twice = no_id = 0  # of one reading at most: the items that came again on its pages, and with no id
+        reread = False
+        for again in (False, True):
+            if again and (len(seen) >= total or not twice):  # whole, or no page shifted: read again, it'd give no more
                 break
-            for item in new:
-                if _has_files(item) and not _text(item.get("contentId")):
-                    raise ShopError(CHANGED.format("an item of its library's list has no contentId"))
-                seen.add(item["id"])
-                purchase = _text(item.get("productEntitlementId")) or item["id"]  # an item bought alone: its own
-                listed.setdefault(purchase, {})[item["id"]] = item
-            pages, total = paging["totalPages"], paging["totalDocs"]
-            page += 1
-        if len(seen) < total:
-            raise ShopError(f"Humble's list of your library ended early ({len(seen)} of {total} items). Running it again "
-                            "asks again; if it stays so, Hylly may need an update.")
+            reread = again
+            this: set[str] = set()  # the ids of this reading
+            page, pages, doubled, idless = 1, 1, 0, 0
+            while page <= min(pages, MOST_PAGES):
+                answer = self.actions.call(LIST, "/home/library", files=_list_form(page), what="your library's list")
+                results = answer.get("results") if isinstance(answer, dict) else None
+                paging = answer.get("pagination") if isinstance(answer, dict) else None
+                if (not isinstance(results, list) or not isinstance(paging, dict) or answer.get("success") is False
+                        or not isinstance(paging.get("totalPages"), int) or not isinstance(paging.get("totalDocs"), int)):
+                    raise ShopError(CHANGED.format("its library's list"))
+                new = []
+                for r in results:
+                    if not isinstance(r, dict) or not _text(r.get("id")):
+                        idless += 1
+                    elif r["id"] in this:
+                        doubled += 1
+                    else:
+                        this.add(r["id"])
+                        new.append(r)
+                if page > 1 and not new:
+                    break
+                for item in new:
+                    if item["id"] in seen:  # read the first time already
+                        continue
+                    if _has_files(item) and not _text(item.get("contentId")):
+                        raise ShopError(CHANGED.format("an item of its library's list has no contentId"))
+                    seen.add(item["id"])
+                    purchase = _text(item.get("productEntitlementId")) or item["id"]  # an item bought alone: its own
+                    listed.setdefault(purchase, {})[item["id"]] = item
+                pages, total = paging["totalPages"], paging["totalDocs"]
+                page += 1
+                if again and len(seen) >= total:  # whole now: the rest of its pages not asked for
+                    break
+            twice, no_id = max(twice, doubled), max(no_id, idless)
+        short = Short(len(seen), total, twice, no_id, reread) if len(seen) < total else None
+        if short and total - len(seen) > max(SHORT_FEW, total * SHORT_OK):
+            raise ShopError(short.stops())
+        self.short = short
         if seen and not any(_has_files(i) for v in listed.values() for i in v.values()):
             raise ShopError(CHANGED.format("no item of its library's list has files to download"))
         self.listed = {k: list(v.values()) for k, v in listed.items()}
@@ -247,6 +280,41 @@ class HumbleClient:
 
 class PageUnread(ShopError):
     """A purchase's page that holds no list of its files (HumbleClient.purchase): Humble's own error page, say."""
+
+
+@dataclass(frozen=True)
+class Short:
+    """Humble's list of your library short of the items it counts (HumbleClient.order_keys): the items read and those
+    it counts; of one reading at most, those that came again on its pages (pages that shifted) and those with no id;
+    whether it was read again. Counts alone, never an item's name or id: a run's words may be pasted where anyone
+    reads them."""
+    got: int
+    total: int
+    twice: int
+    no_id: int
+    again: bool
+
+    @property
+    def odd(self) -> str:
+        """What came odd on its pages: what tells why it came short."""
+        return f"{many(self.twice, 'item')} came twice on its pages and {self.no_id:,} had no id"
+
+    @property
+    def read(self) -> str:
+        """Whether it was read again, in the words beside the counts."""
+        return ", also when read again" if self.again else ""
+
+    def stops(self) -> str:
+        """What a run it stops says."""
+        return (f"Humble's list of your library ended early{self.read} ({self.got:,} of {many(self.total, 'item')}; "
+                f"{self.odd}). Running it again asks again; if it stays so, Hylly may need an update.")
+
+    def words(self, kept: int) -> str:
+        """What a run that goes on says of it: kept, how many titles of the newest snapshot it left out were kept as
+        that had them (Library.carried)."""
+        return (f"Humble's list of your library left out {self.total - self.got:,} of its {many(self.total, 'item')} "
+                f"this time{self.read} ({self.odd})" + (f"; {many(kept, 'title')} kept from the newest snapshot" if kept
+                                                         else "") + ".")
 
 
 class Actions:
@@ -773,7 +841,9 @@ class Library:
     folder, and one bought again in it under another machine name isn't fetched again into a new one. It is said
     (unanswered), and the run ends partly done. A file of it still to download is asked for by its item's entitlement
     id, which a snapshot made from Humble's site keeps; one from before has none, and takes the link of another
-    purchase of the title that lists the very same file, else it fails, and the next run tries it again."""
+    purchase of the title that lists the very same file, else it fails, and the next run tries it again. Items Humble's
+    list left out this time (a few: HumbleClient.order_keys) are kept as the newest snapshot had them (keep_back), said
+    so too, and the run is incomplete: it ends partly done, and lets no question go."""
 
     def __init__(self, session: str, root: Path, *, note: Callable[[str], None] | None = None,
                  progress: Callable[[int, int], None] | None = None, max_age: float = 12 * 3600.0):
@@ -792,6 +862,8 @@ class Library:
         self.everything: list[Title] = []  # the titles of every purchase saved, carried over too
         self.plan = None  # theirs: the plan (plan.Plan), for what it leaves to you besides (questions)
         self.kept_back: tuple[int, int] = (0, 0)  # titles with files the site no longer lists, kept (and purchases whole)
+        self.short: Short | None = None  # how short Humble's list was this time, within SHORT_OK (HumbleClient.short)
+        self.carried = 0  # the titles kept as the newest snapshot had them for a short list (keep_back's short_list)
         self._cache: dict[str, tuple[float, dict]] = {}  # an item's links, until when, by its entitlement id
         self._given: dict[tuple[str, str], float] = {}  # a file's link given, by its links' time: asked again, it was refused
         self._lock = threading.Lock()
@@ -804,6 +876,7 @@ class Library:
 
     def check(self) -> None:
         self.keys = self.client.order_keys()
+        self.short = getattr(self.client, "short", None)
 
     def titles(self, progress=None) -> list[Title]:
         """The titles of the orders as saved: Humble's answers, and those it gave no data for as the newest snapshot
@@ -843,7 +916,11 @@ class Library:
         if lost:
             raise ShopError(CHANGED.format(f"{lost[0]} of the {lost[1]} titles with files in your newest snapshot aren't "
                                            "in what its site listed") + " Nothing was changed.")
-        self.kept_back = keep_back(self.saved, newest[1] if newest and isinstance(newest[1], dict) else {})
+        # what a short list left out is kept as the newest snapshot had it too: its titles in their purchases, or with
+        # them whole, their files in the plan; said apart (carried: unanswered), each title once
+        self.kept_back = keep_back(self.saved, newest[1] if newest and isinstance(newest[1], dict) else {},
+                                   short=bool(self.short))
+        self.carried = carried(self.saved)
         if self.kept_back[0]:
             self.note(f"Humble's site doesn't list {many(self.kept_back[0], 'title')} of your earlier purchases "
                       f"({many(self.kept_back[1], 'purchase')} of them whole): they keep their place in the library, as the "
@@ -863,14 +940,15 @@ class Library:
 
     @property
     def incomplete(self) -> bool:
-        """Whether a purchase Humble gave no data for is in no snapshot either: its titles aren't listed this time."""
-        return bool(self.left)
+        """Whether a purchase Humble gave no data for is in no snapshot either, or Humble's list left items out this
+        time (short): some titles may not be listed this time."""
+        return bool(self.left or self.short)
 
     @property
     def covers(self) -> tuple[str, ...]:
-        """The kinds of question its own (questions) finds over the whole plan, whatever a run chooses: none while a
-        purchase Humble gave no data for is in no snapshot either, whose items' questions then stay as they were."""
-        return () if self.left else ("title",)
+        """The kinds of question its own (questions) finds over the whole plan, whatever a run chooses: none while the
+        run is incomplete, as the items' questions of what it lacks then stay as they were."""
+        return () if self.incomplete else ("title",)
 
     def questions(self, answers: dict) -> list[dict]:
         """What the plan leaves to you besides the core's questions: its items that may be titles after all
@@ -879,12 +957,25 @@ class Library:
 
     @property
     def unanswered(self) -> str:
-        """What the run says of the purchases Humble gave no data for, and what to do; "" when it gave them all."""
-        return missing_words(self.missing, self.left) if self.missing else ""
+        """What the run says of the items Humble's list left out and the purchases Humble gave no data for, and what to
+        do; "" when it gave them all."""
+        short = self.short.words(self.carried) if self.short else ""
+        if not self.missing:
+            return short and f"{short} Running it again asks Humble again."
+        return f"{short} {missing_words(self.missing, self.left)}".lstrip()
 
     @property
     def no_data(self) -> int:
         return len(self.missing)
+
+    @property
+    def list_short(self) -> dict | None:
+        """How short Humble's list of your library came this time, for --json (the counts unanswered says): the items
+        left out and those it counts, those that came twice on its pages and those with no id, and the titles kept from
+        the newest snapshot; None when it was whole."""
+        s = self.short
+        return {"missing": s.total - s.got, "total": s.total, "twice": s.twice, "no_id": s.no_id,
+                "kept": self.carried} if s else None
 
     def snapshot(self, state: Path, thinned=None) -> Path:
         """The orders as the new snapshot, which the catalog reads its Humble titles from (catalog.humble_items), those
@@ -988,15 +1079,22 @@ def history(state: Path) -> dict:
 TOO_MANY_GONE = 0.5  # of the newest snapshot's titles with files: more gone from the site's list stops a run
 
 
-def keep_back(saved: dict, newest: dict) -> tuple[int, int]:
+def keep_back(saved: dict, newest: dict, short: bool = False) -> tuple[int, int]:
     """The titles with files of the newest snapshot that the site no longer lists (by machine name, in any purchase),
     put back as it had them: in their own purchase where the site lists that purchase, else with their purchase whole
     (carried over as carry_over does). Humble's own site, rebuilt, leaves out some of the oldest
-    purchases' items: the library keeps them, and their files and folders. Returns (titles, purchases whole) put back."""
+    purchases' items: the library keeps them, and their files and folders. short: Humble's list left items out this
+    time (HumbleClient.short); a title the newest snapshot had listed, or put back for a list short then too, is put
+    back for that (marked short_list: carried counts them), and the next whole list tells whether the site still
+    lists it. Returns (titles, purchases whole) put back as the site leaves them out, those for a short list apart."""
     def with_files(s) -> bool:
         return isinstance(s, dict) and bool(s.get("machine_name")) and any(
             d.get("download_struct") for d in s.get("downloads") or [] if isinstance(d, dict))
 
+    for o in saved.values():  # a purchase carried over (carry_over) is said whole, as one Humble gave no data for
+        for s in o.get("subproducts") or [] if isinstance(o, dict) else ():
+            if isinstance(s, dict):
+                s.pop("short_list", None)
     listed = {s.get("machine_name") for o in saved.values() if isinstance(o, dict) for s in o.get("subproducts") or []
               if isinstance(s, dict)}
     titles = whole = 0
@@ -1004,15 +1102,25 @@ def keep_back(saved: dict, newest: dict) -> tuple[int, int]:
         back = [s for s in (o or {}).get("subproducts") or [] if with_files(s) and s["machine_name"] not in listed]
         if not back:
             continue
-        back = [{**s, "kept_back": True} for s in back]  # marked: said so, and never claimed by another purchase
+        # marked: said so, and never claimed by another purchase; and short_list, as said above
+        back = [{**{k: v for k, v in s.items() if k != "short_list"}, "kept_back": True,
+                 **({"short_list": True} if short and (s.get("short_list") or not s.get("kept_back")) else {})}
+                for s in back]
+        own = sum(not s.get("short_list") for s in back)
         if key in saved:
             saved[key].setdefault("subproducts", []).extend(back)
         else:
             saved[key] = {**o, "subproducts": back, "kept_back": True}
-            whole += 1
+            whole += own > 0
         listed |= {s["machine_name"] for s in back}
-        titles += len(back)
+        titles += own
     return titles, whole
+
+
+def carried(saved: dict) -> int:
+    """The titles keep_back put back for a list Humble left items out of this time (short_list)."""
+    return sum(1 for o in saved.values() if isinstance(o, dict) for s in o.get("subproducts") or []
+               if isinstance(s, dict) and s.get("short_list"))
 
 
 def gone(newest, saved: dict) -> tuple[int, int] | None:

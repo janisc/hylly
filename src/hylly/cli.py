@@ -1006,10 +1006,12 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
         unreadable = list(lib.unreadable)
         if unreadable:
             _note(shopping.unread(shop.id, unreadable))
-        partly = getattr(lib, "unanswered", "")  # Humble's purchases it gave no data for this time
+        partly = getattr(lib, "unanswered", "")  # Humble's items its list left out, purchases it gave no data for
         if partly:
             _note(partly)
             _report(no_data=getattr(lib, "no_data", 0))
+        if hasattr(lib, "list_short"):  # Humble's: how short its list came this time, its counts; None when whole
+            _report(list_short=lib.list_short)
         thinned, own = snapshot.Thinned(), getattr(lib, "snapshot", None)  # a shop's own snapshot: Humble's orders
         snap = None if dry else own(state, thinned) if own else shopping.snapshot(  # a dry run, a list: none
             shop.id, titles, state, unreadable, manifest, thinned)

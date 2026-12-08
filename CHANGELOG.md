@@ -5,6 +5,7 @@ What changed in each version of Hylly, the newest first. How each part works is 
 
 ## Unreleased
 
+- Humble: a download no longer stops when Humble's list of your library comes a few items short of its own count (issue #1). Where an item came twice on its pages, a sign that they shifted, the list is read once more; if a few items are still missing (at most about 1%), the run carries on, keeps their titles as the last saved list had them, says how many items were left out, and ends partly done. A list shorter than that still stops, and now says how many items came twice and how many had no id.
 - A server whose access log is slow to write, as where a virus scanner looks at the file each time (on Windows), no longer keeps connections open while it writes: a page asking for many covers at once had some answered "busy". The log's lines are written a moment after the answers, and a server that shuts down waits a few seconds for the last of them.
 - On Windows, a command or the server reading the library's marker just as another program writes it waits a
   moment for it, instead of saying the marker can't be read.

@@ -79,12 +79,152 @@ def test_the_list_is_read_page_by_page_and_ends_at_its_last_an_empty_one_or_one_
                                         content=request.content.replace(b'name="_1_page"\r\n\r\n3', b'name="_1_page"\r\n\r\n2'))
             return super().handler(request)
 
+    assert client.short is None  # whole
     with Again(ORDERS).client(COOKIE) as client, pytest.raises(ShopError, match="ended early") as e:
-        client.order_keys()  # page 3 answered as page 2 again: the list ends there, short of its items
-    assert "(8 of 23 items)" in str(e.value)
+        client.order_keys()  # page 3 answered as page 2 again: the list ends there, short of its items, read again so
+    assert str(e.value) == ("Humble's list of your library ended early, also when read again (8 of 23 items; 4 items came "
+                            "twice on its pages and 0 had no id). Running it again asks again; if it stays so, Hylly may "
+                            "need an update.")
     empty = HumbleSite({})
     with site_client(empty) as client:
         assert client.order_keys() == [] and empty.asked.count(("action", "filterUserLibrary")) == 1
+
+
+class Listing(HumbleSite):
+    """Humble's site whose list is changed on its way (change: the list's answer, as read, and which reading of it
+    this is, by the times its first page was asked for)."""
+
+    def __init__(self, orders, change):
+        super().__init__(orders)
+        self.change, self.readings = change, 0
+
+    def handler(self, request):
+        r = super().handler(request)
+        if request.headers.get("next-action") != self.LIST_ID:
+            return r
+        answer = humble.answer_of(humble.rows(r.content), "the list")
+        self.readings += answer["pagination"]["page"] == 1
+        self.change(answer, self.readings)
+        return httpx.Response(200, content=b'0:{"a":"$@1"}\n1:' + json.dumps(answer).encode() + b"\n")
+
+
+def shifted(readings: int):
+    """Pages that shift between requests, as a sort with ties may, in the first readings: page 2 gives page 1's last
+    item again in place of its own last, which no page gives."""
+    def change(answer, reading):
+        if answer["pagination"]["page"] == 2 and reading <= readings:
+            answer["results"][-1] = HumbleSite(ORDERS).items()[humble.LIMIT - 1]
+    return change
+
+
+def test_a_list_whose_pages_shifted_is_read_once_more_until_whole_and_one_still_a_little_short_goes_on(monkeypatch):
+    monkeypatch.setattr(humble, "LIMIT", 4)
+    every = HumbleSite(ORDERS).items()
+    site = Listing(ORDERS, shifted(1))
+    with site_client(site) as client:
+        keys = client.order_keys()
+    assert sorted(keys) == sorted(dict.fromkeys(i["productEntitlementId"] for i in every)) and client.short is None
+    assert sum(len(v) for v in client.listed.values()) == len(every)  # each item once, merged by its id
+    assert site.asked.count(("action", "filterUserLibrary")) == 6 + 2  # read again until whole: its first two pages
+    site = Listing(ORDERS, shifted(2))  # shifted again: one item short still, within SHORT_OK, said by the run
+    with site_client(site) as client:
+        client.order_keys()
+    assert client.short == humble.Short(22, 23, 1, 0, True) and site.asked.count(("action", "filterUserLibrary")) == 12
+    assert client.short.words(0) == ("Humble's list of your library left out 1 of its 23 items this time, also when "
+                                     "read again (1 item came twice on its pages and 0 had no id).")
+
+
+def left_out(hidden: set[str], no_id: set[str] = frozenset(), gone: set[str] = frozenset()):
+    """Items Humble counts but doesn't list (hidden), items it lists with no id (no_id), and items its site no longer
+    lists at all, nor counts (gone): by entitlement id, on a list of one page."""
+    def change(answer, reading):
+        answer["pagination"]["totalDocs"] -= len(gone)
+        answer["results"] = [{**i, "id": "" if i["id"] in no_id else i["id"]} for i in answer["results"]
+                             if i["id"] not in hidden | gone]
+    return change
+
+
+def test_a_list_a_few_items_short_goes_on_incomplete_keeping_what_the_newest_snapshot_has(tmp_path, monkeypatch, capsys):
+    """Items Humble counts but never lists, the same every time (no id, or none at all), within SHORT_OK: the run goes
+    on, incomplete, and says how many and what came odd on the pages, never an item's name. The newest snapshot's
+    titles of them are kept as it had them: an item of a purchase whose others came, in that purchase, and a
+    purchase left out whole, with their files in the plan, and a fresh link by the entitlement id it kept. A first
+    run, with no snapshot, simply has fewer titles this time. One more item left out, and it stops."""
+    from hylly import exits
+
+    site = Listing(ORDERS, left_out({"K2~lwolf2", "K3~shrinefox1"}, {"K6~con"}))
+    monkeypatch.setattr(humble, "HumbleClient", site.client)
+    with humble.Library(COOKIE, tmp_path) as lib:  # no snapshot yet: fewer titles this time
+        lib.check()
+        fewer = {t.key for t in lib.titles()}
+    first = lib.unanswered
+    assert lib.carried == 0 and lib.incomplete
+    monkeypatch.setattr(humble, "HumbleClient", HumbleSite(ORDERS).client)
+    with humble.Library(COOKIE, tmp_path) as lib:  # a whole list, its snapshot saved
+        lib.check()
+        whole = {t.key: [(f.name, f.md5) for f in t.files] for t in lib.titles()}
+        lib.snapshot(tmp_path / "state")
+    assert not lib.incomplete and lib.covers == ("title",) and lib.unanswered == ""
+    assert fewer == set(whole) - {"lwolf2", "shrinefox1", "con"}
+    monkeypatch.setattr(humble, "HumbleClient", site.client)
+    notes: list[str] = []
+    with humble.Library(COOKIE, tmp_path, note=notes.append) as lib:
+        lib.check()
+        titles = {t.key: t for t in lib.titles()}
+        assert {k: [(f.name, f.md5) for f in t.files] for k, t in titles.items()} == whole  # every one, files and all
+        assert lib.link(titles["lwolf2"], titles["lwolf2"].files[0]).endswith("/lw2.cbz?t=fresh1")
+    assert lib.short == humble.Short(20, 23, 0, 1, False)
+    assert site.asked.count(("action", "filterUserLibrary")) == 2  # once a run: nothing came twice, nothing read again
+    assert (lib.incomplete, lib.covers, lib.carried, lib.kept_back) == (True, (), 3, (0, 0))
+    assert not [n for n in notes if "site doesn't list" in n]  # each title said once: in the short list's words alone
+    said = ("Humble's list of your library left out 3 of its 23 items this time (0 items came twice on its pages and 1 "
+            "had no id); 3 titles kept from the newest snapshot. Running it again asks Humble again.")
+    assert lib.unanswered == said and first == said.replace("; 3 titles kept from the newest snapshot", "")
+    monkeypatch.setenv("HYLLY_HUMBLE_SESSION", COOKIE)
+    with pytest.raises(SystemExit) as e:  # a run goes on, saves what it read, and ends partly done
+        cli.main(["humble", "download", "--limit", "0", "--json", "--library", str(tmp_path)])
+    out, err = capsys.readouterr()
+    assert e.value.code == exits.PARTLY and said in err and json.loads(out)["titles"] == len(whole)
+    assert (json.loads(out)["no_data"], json.loads(out)["list_short"]) == (
+        0, {"missing": 3, "total": 23, "twice": 0, "no_id": 1, "kept": 3})  # the counts, in fields of their own
+    assert {p.machine_name for p in inventory.parse_orders(snapshot.latest(tmp_path / "state", "humble")[1])[0]} >= {
+        "lwolf2", "shrinefox1", "con"}  # kept in the snapshot saved, which the catalog lists
+    monkeypatch.setattr(humble, "HumbleClient", Listing(ORDERS, left_out({"K2~lwolf2", "K3~shrinefox1", "K4~isnovel"},
+                                                                         {"K6~con"})).client)
+    with humble.Library(COOKIE, tmp_path) as lib, pytest.raises(ShopError, match=r"ended early \(19 of 23 items; 0 "
+                                                                              r"items came twice on its pages and 1 had"):
+        lib.check()
+
+
+def test_a_title_kept_for_a_short_list_is_said_once_and_kept_so_while_the_list_stays_short(tmp_path, monkeypatch):
+    """Humble's site leaves one title out of its own accord (its whole list neither lists nor counts it), and later its
+    list comes short of another: each title is said once, the first in the line on what the site doesn't list, the
+    other in the short list's words. A second short run in a row keeps and says it just so; the next whole list that
+    still lacks it takes it as one the site no longer lists."""
+    def run(change=None) -> tuple[humble.Library, list[str]]:
+        notes: list[str] = []
+        monkeypatch.setattr(humble, "HumbleClient", (Listing(ORDERS, change) if change else HumbleSite(ORDERS)).client)
+        with humble.Library(COOKIE, tmp_path, note=notes.append) as lib:
+            lib.check()
+            lib.titles()
+            lib.snapshot(tmp_path / "state")
+        return lib, [n for n in notes if "site doesn't list" in n]
+
+    run()
+    lib, said = run(left_out(set(), gone={"K4~isnovel"}))  # whole, but for one title the site no longer lists
+    assert (lib.short, lib.kept_back, lib.carried, lib.unanswered) == (None, (1, 0), 0, "")
+    for _ in range(2):  # short twice in a row, of the same item
+        lib, said = run(left_out({"K2~lwolf2"}, gone={"K4~isnovel"}))
+        assert (lib.kept_back, lib.carried) == ((1, 0), 1)
+        assert said == ["Humble's site doesn't list 1 title of your earlier purchases (0 purchases of them whole): they "
+                        "keep their place in the library, as the newest snapshot had them."]
+        assert lib.unanswered == ("Humble's list of your library left out 1 of its 22 items this time (0 items came twice "
+                                  "on its pages and 0 had no id); 1 title kept from the newest snapshot. Running it again "
+                                  "asks Humble again.")
+    assert humble.kept(lib.saved["K2"], "lwolf2") and lib.saved["K2"]["subproducts"][-1].get("short_list")
+    lib, said = run(left_out(set(), gone={"K4~isnovel", "K2~lwolf2"}))  # whole: the site no longer lists it either
+    assert (lib.short, lib.kept_back, lib.carried, lib.unanswered) == (None, (2, 0), 0, "")
+    assert not any(s.get("short_list") for o in lib.saved.values() for s in o["subproducts"])
 
 
 def test_a_login_humble_doesn_t_take_is_said_so_and_never_shown(capsys, monkeypatch):
@@ -372,6 +512,7 @@ def test_a_library_downloaded_before_the_site_changed_has_nothing_to_download_an
     cli.main(["humble", "download", "--dry-run", "--json", "--library", str(root)])
     said = json.loads(capsys.readouterr().out)
     assert said["to_download"]["files"] == 0 and said["already_done"] == len(before)
+    assert said["list_short"] is None and "no_data" not in said  # Humble's whole list, every purchase answered
     for _ in range(2):
         cli.main(["humble", "download", "--library", str(root)])
         capsys.readouterr()
@@ -527,9 +668,14 @@ def test_a_list_short_of_its_counts_or_ids_or_files_stops_the_run_rather_than_gi
         a["pagination"]["totalDocs"] += 5
 
     for change, said in ((no_pages, "Hylly may need an update"), (no_content_ids, "no contentId"),
-                         (no_files, "has files to download"), (fewer, "ended early")):
+                         (no_files, "has files to download"),
+                         (fewer, r"ended early \(23 of 28 items; 0 items came twice on its pages and 0 had no id\)")):
         with Short(ORDERS, change).client(COOKIE) as client, pytest.raises(ShopError, match=said):
             client.order_keys()
+    with Short(ORDERS, lambda a: a["pagination"].update(totalDocs=a["pagination"]["totalDocs"] + humble.SHORT_FEW)
+               ).client(COOKIE) as client:  # a few short: within SHORT_OK, for the run to say
+        client.order_keys()
+    assert client.short == humble.Short(23, 23 + humble.SHORT_FEW, 0, 0, False)
 
 
 def test_a_run_that_finds_most_of_the_titles_gone_stops_before_it_saves_or_downloads_anything(tmp_path, monkeypatch, capsys):

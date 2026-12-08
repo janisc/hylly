@@ -1639,15 +1639,17 @@ def test_a_correction_by_id_of_a_title_not_downloaded_yet_is_no_title_lost(tmp_p
 
 
 def test_humble_keeps_its_items_questions_while_a_purchase_has_no_data_anywhere(tmp_path):
-    """While Humble gave no data for a purchase that no snapshot has either, the run
-    finds the items' questions over a plan without it, so it doesn't count as finding them wholly (covers), and those
-    not found stay, with their numbers; a run with every purchase lets them go."""
+    """While Humble gave no data for a purchase that no snapshot has either, or its list left a few items out this
+    time, the run finds the items' questions over a plan without them, so it doesn't count as finding them wholly
+    (covers), and those not found stay, with their numbers; a run with every purchase and item lets them go."""
     from hylly import humble
 
     lib = humble.Library("c" * 80, tmp_path)
     lib.left = ["K9"]
     assert (lib.incomplete, lib.covers) == (True, ())
-    lib.left = []
+    lib.left, lib.short = [], humble.Short(6, 7, 0, 1, False)
+    assert (lib.incomplete, lib.covers) == (True, ())
+    lib.short = None
     assert (lib.incomplete, lib.covers) == (False, ("title",))
     item = {**a_question("prints"), "kind": "title", "options": [curation.LEAVE_OUT]}
     curation.keep_questions(tmp_path, "humble", [item], lambda q: q["kind"] in ("title",))
