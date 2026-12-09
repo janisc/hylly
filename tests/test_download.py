@@ -921,6 +921,29 @@ def test_a_full_disk_stops_the_run_says_the_room_the_rest_need_and_tries_no_othe
     assert places(chosen([master], manifest, tmp_path)) == [master.path]  # tried again with the same choice
 
 
+def test_files_that_end_together_are_taken_in_the_runs_own_order(setup, monkeypatch):
+    """Files that have all ended by the time the run looks, as on a slow computer, are counted, said and listed in the
+    order the run has them, not as a set of them happens to give them (here, backwards)."""
+    from concurrent.futures import ALL_COMPLETED
+
+    files = {f"{n}.epub": blob(1000 + n, n) for n in range(1, 6)}
+    _, _, d, _ = setup(files)
+    jobs = [make_job(name, data) for name, data in files.items()]
+    real = dl.wait
+
+    class Backwards(set):
+        def __iter__(self):
+            return iter(sorted(set.__iter__(self), key=lambda f: -jobs.index(f.result()[1])))
+
+    def all_at_once(futures, timeout=None, return_when=None):
+        done, rest = real(futures, return_when=ALL_COMPLETED)
+        return Backwards(done), rest
+
+    monkeypatch.setattr(dl, "wait", all_at_once)
+    results = d.run(jobs)
+    assert [j for j, _ in results["ok"]] == jobs
+
+
 WINDOWS_IN_USE = PermissionError(13, "The process cannot access the file because it is being used by another process")
 SHARE_BUSY = OSError(errno.EBUSY, "Resource busy")  # a file open elsewhere, as a share says it on macOS and Linux
 

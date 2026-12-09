@@ -939,12 +939,14 @@ class Downloader:
 
         of = {ex.submit(db.carried(self._one), j): j for j in jobs}  # each in this run's context, a dry run's too
         # got: each one's end as it was counted, in the order they ended: one finished is counted the moment it is
-        # taken, so that a Ctrl-C while one is said loses none of the others that finished in the same wait
+        # taken, so that a Ctrl-C while one is said loses none of the others that finished in the same wait. Those
+        # that ended in one wait are taken in the run's own order (rank), not a set's, which a slow computer showed
+        rank = {f: n for n, f in enumerate(of)}
         futures, got, counted = set(of), {}, 0
         try:
             while futures:
                 finished, futures = wait(futures, timeout=1.0, return_when=FIRST_COMPLETED)
-                for f in finished:
+                for f in sorted(finished, key=rank.__getitem__):
                     got[f] = f.result()
                     status, job, error = got[f]
                     counted += status in ("ok", "failed", "kept")
