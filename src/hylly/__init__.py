@@ -14,7 +14,7 @@ You should have received a copy of the GNU Affero General Public License along w
 <https://www.gnu.org/licenses/>.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 # Where Hylly's source is: the project's page. The Source link a running Hylly offers its readers goes there unless
 # [server] source_url names a changed version's own (settings.py), and the sites Hylly asks are told it (USER_AGENT).
 PROJECT_URL = "https://github.com/janisc/hylly"

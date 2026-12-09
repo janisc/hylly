@@ -1,6 +1,6 @@
 [project]
 name = "hylly"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hylly: a home library for the e-books and comics you own: downloads, catalog, reader and server"
 readme = "README.md"
 requires-python = ">=3.11"  # tomllib
