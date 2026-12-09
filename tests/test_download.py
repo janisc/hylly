@@ -911,7 +911,9 @@ def test_a_full_disk_stops_the_run_says_the_room_the_rest_need_and_tries_no_othe
     part.write_bytes(epub[:500])
     jobs = [master, make_job("b.epub", more), make_job("c.epub", more)]
     results = d.run(jobs)
-    assert not results["ok"] and not results["failed"] and [j for j, _ in results["stopped"]] == jobs
+    # in any order: on a slow computer all three can have ended before the run looks, and are then taken as they come
+    stopped = sorted(j.path for j, _ in results["stopped"])
+    assert not results["ok"] and not results["failed"] and stopped == sorted(j.path for j in jobs)
     assert [path for path, _ in cdn.requests] == ["/a.epub"]  # nothing more asked of the shop
     assert d.disk_full and d.blocked.startswith("The library's disk is full, so the run stopped: the 3 files not "
                                                   "downloaded yet need about 9.5 KB of room")
