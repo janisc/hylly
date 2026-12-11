@@ -28,11 +28,17 @@ doesn't read aloud.
   made after that, whose frame is gone. A jump still loading its chapter as the book closed left the watcher such a
   page, and laying that out threw in `columnize`; a chapter that came in the frame the book closed in threw reading its
   page's background. Each put an error in the console after the book had closed.
+- `paginator.js`, a swipe and the page zoomed: `zoomedIn()`, at the top, says the page is zoomed only past 1.2
+  (`ZOOM_NONE` in `catalog_page.html`, the same number), and a finger's move (`#onTouchMove`) and its end
+  (`#onTouchEnd`) both go by it. foliate-js took any zoom past 1 for one and snapped only at exactly 1: a phone can
+  leave its page zoomed a little with nobody seeing it, and then a swipe moved the page a few pixels and turned
+  nothing, until the app was closed. A zoom that only takes away the margins turns the page as at no zoom now.
 
 The page asks for these files under the commit's first letters (`FOLIATE` in `catalog_page.html`), and a browser keeps
 them for a year by that address. So a change here also takes one more of the commit's letters into the address
 (`78914ae` was the files as they came, `78914aef` with `mobi.js`'s line, `78914aef4` with the frames' too,
-`78914aef44` with `paginator.js`'s for a closed book), or browsers would go on with the old files.
+`78914aef44` with `paginator.js`'s for a closed book, `78914aef446` with its zoom), or browsers would go on with the
+old files.
 
 To update: copy the same files from a newer commit, note it here, make the changes above again unless foliate-js has
 made them, and go through *What Hylly uses* below. The address, `FOLIATE` in `catalog_page.html`, changes with the

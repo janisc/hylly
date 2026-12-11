@@ -22,7 +22,7 @@ import os
 from hylly import archives, catalog, matching, meta, paths, pdfworker, reader, serve
 from hylly.library import Catalog, TitleIndex, moved_ids
 
-from helpers import COLOURS, build_library, in_the_page, locked_epub, make_comic, make_pdf, picture
+from helpers import COLOURS, build_library, in_the_page, locked_epub, make_comic, make_pdf, page_part, picture
 
 
 REAL_SEVENZIP = archives.sevenzip  # tests/conftest.py stands in for it, as none found: this computer's isn't asked
@@ -956,6 +956,36 @@ process.stdout.write(JSON.stringify(out));
     assert out["lastOff"] == [[False], 0, False] and out["cancelled"] == [[True], 0, False]
     assert out["endDragged"] == [[False], 1, False]  # the Lift let go, and the end's drag over: the tablet's own
     assert out["oneLeft"] == [[], 1, True]  # a finger still down: neither
+
+
+def test_a_zoom_that_only_takes_the_margins_away_lets_a_swipe_turn_a_books_page():
+    """A phone left its page zoomed in a little, with nobody seeing it, and a swipe in a book then turned nothing while
+    taps still turned: foliate took any zoom past 1 for a zoom, as the reader's own swipes did. Past ZOOM_NONE (1.2) a
+    swipe is still the zoomed page's to move; up to it, the page turns, in foliate's swipe by the same number."""
+    script = """
+const turns = [], on = {}, R = { handle: false, held: false }, RD = { view: { book: { dir: "ltr" } } };
+const turn = step => turns.push(step);
+/* part 1 */
+const target = { addEventListener: (kind, f) => { on[kind] = f; } };
+swipeTurns(target);
+const out = {};
+for (const scale of [0.9, 1, 1.0000001, 1.1, 1.2, 1.21, 1.5, 3]) {
+  globalThis.visualViewport = { scale };
+  turns.length = 0;
+  on.touchstart({ touches: [{ screenX: 300, screenY: 400 }] });
+  on.touchend({ changedTouches: [{ screenX: 200, screenY: 404 }], touches: [] });
+  out[scale] = [...turns];
+}
+process.stdout.write(JSON.stringify({ out, none: ZOOM_NONE }));
+"""
+    got = in_the_page(script, (r"const SWIPE_PX = ", r"function bookDoc\(doc\)"))
+    assert got["out"] == {"0.9": [1], "1": [1], "1.0000001": [1], "1.1": [1], "1.2": [1], "1.21": [], "1.5": [], "3": []}
+    paginator = (Path(serve.__file__).with_name("foliate") / "paginator.js").read_text(encoding="utf-8")
+    assert f"const zoomedIn = () => globalThis.visualViewport.scale > {got['none']}\n" in paginator
+    assert paginator.count("visualViewport.scale") == 1  # the move and its end both by zoomedIn: no other test of the zoom
+    assert "        state.pinched = zoomedIn()\n" in paginator and "            if (!zoomedIn())\n" in paginator
+    reader = page_part(r"const SWIPE_PX = ", r"function bookLine\(\)")
+    assert reader.count("visualViewport.scale") == 1 and reader.count("zoomedIn()") == 2  # the rule; the fixed-layout swipe and the Lift by it
 
 
 def test_a_big_epubs_pieces_are_copies_so_the_requests_they_came_in_go(tmp_path):

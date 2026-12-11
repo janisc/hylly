@@ -1,5 +1,9 @@
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+// Hylly: a zoom this small (the margins gone, the text whole) is none to a swipe, which turns the page as at no zoom; a
+// phone can leave its page zoomed that little with nobody seeing it (ZOOM_NONE in catalog_page.html, the same number)
+const zoomedIn = () => globalThis.visualViewport.scale > 1.2
+
 const debounce = (f, wait, immediate) => {
     let timeout
     return (...args) => {
@@ -831,7 +835,7 @@ export class Paginator extends HTMLElement {
     #onTouchMove(e) {
         const state = this.#touchState
         if (state.pinched) return
-        state.pinched = globalThis.visualViewport.scale > 1
+        state.pinched = zoomedIn()
         if (this.scrolled || state.pinched) return
         if (e.touches.length > 1) {
             if (this.#touchScrolled) e.preventDefault()
@@ -858,7 +862,7 @@ export class Paginator extends HTMLElement {
         // at this point I'm basically throwing `requestAnimationFrame` at
         // anything that doesn't work
         requestAnimationFrame(() => {
-            if (globalThis.visualViewport.scale === 1)
+            if (!zoomedIn())
                 this.snap(this.#touchState.vx, this.#touchState.vy)
         })
     }

@@ -19,7 +19,7 @@ FOLDER = Path(serve.__file__).with_name("foliate")
 # one more for each change made here), and each file's SHA-256 with its line endings as LF, so a checkout with CRLF counts
 # the same. One table, renewed together and only for a change that is meant: the README tells of the change and of the
 # address, which the page takes too, and the failing test prints the lines for the files as they are then.
-ADDRESS = "78914aef44"
+ADDRESS = "78914aef446"
 FINGERPRINTS = {
     "LICENSE": "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c",
     "epub.js": "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298",
@@ -28,7 +28,7 @@ FINGERPRINTS = {
     "fixed-layout.js": "b38b8f5530529304dc8999a8cf48f2d5cd83da8061dd7c6d6f6d15b45100b040",
     "mobi.js": "4003c128410e6c5b106314b7b80555baf87d797721367654f03e13d02022bb9c",
     "overlayer.js": "d3d3396e3083277ccbd4f17c407621159b22a407107e43ce75ca3014578094fb",
-    "paginator.js": "d76be63b9eccf5b4859a7a8105f253f43277fe02c0804ca45561ce2b5800147e",
+    "paginator.js": "14898571920a8d261d500790f62a4041febc4514297e12377fb21da00c4ea285",
     "progress.js": "544f5e90babc0cb31c5caf971a5f06dd6249ec06600cb62f672fa7179811fde1",
     "search.js": "31e846bdc095a645de0e94f7baa2c9e136561a363a2f774d4032e72cfa1fb0ef",
     "text-walker.js": "4ad740ab6142b5be428700ef4d270253cef6649cf6e047ae7d2698a7aec65e92",

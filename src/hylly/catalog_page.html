@@ -7363,7 +7363,7 @@ for (const ev of ["fullscreenerror", "webkitfullscreenerror"]) document.addEvent
 // flick or a tap turns them, as with comics; the thin line at the bottom says where you are. Places are counted in
 // locations, stretches of the text the same on every device. A book of a few MB comes over whole; a big EPUB (an
 // illustrated guide can be hundreds of MB) is read where it lies, a part at a time, as its pages need them.
-const FOLIATE = "/foliate/78914aef44";  // its version in the address: a browser keeps the files for good (one letter more for a change here: foliate/README.md)
+const FOLIATE = "/foliate/78914aef446";  // its version in the address: a browser keeps the files for good (one letter more for a change here: foliate/README.md)
 const FOLIATE_FILES = ["view.js", "epubcfi.js", "progress.js", "overlayer.js", "text-walker.js", "vendor/zip.js", "epub.js", "paginator.js"];
 const BOOK_WHOLE = 12 * 1048576;  // 12.6 MB, as the help says it: an EPUB bigger than this is read a part at a time
 // A book that comes whole (an AZW3, a MOBI, an FB2, or an EPUB up to BOOK_WHOLE) is all in memory as it opens, and one
@@ -8042,6 +8042,11 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", bookStyle)
 // turned nothing there. On its pages and around them, a finger gone sideways, more than up or down, turns the page the
 // way it went, as a book that flows turns: leftwards on, in a book read right to left back.
 const SWIPE_PX = 40;
+// A zoom this small (the margins gone, the text whole) is none to a swipe in a book: the page turns, as at no zoom. A phone
+// can leave its page zoomed that little with nobody seeing it, and every swipe then moved the page a few pixels and
+// turned nothing, while taps still turned. foliate's own swipe goes by the same number (foliate/paginator.js, zoomedIn).
+const ZOOM_NONE = 1.2;
+const zoomedIn = () => globalThis.visualViewport.scale > ZOOM_NONE;
 function swipeTurns(target) {
   let from = null;
   target.addEventListener("touchstart", e => {
@@ -8050,7 +8055,7 @@ function swipeTurns(target) {
   target.addEventListener("touchend", e => {
     const t = e.changedTouches[0], start = from;
     from = null;
-    if (!start || !t || e.touches.length || R.held || globalThis.visualViewport.scale > 1 || !RD.view) return;  // a word held, or zoomed in
+    if (!start || !t || e.touches.length || R.held || zoomedIn() || !RD.view) return;  // a word held, or zoomed in
     const dx = t.screenX - start.x, dy = t.screenY - start.y;
     if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) turn((dx < 0) === (RD.view.book.dir !== "rtl") ? 1 : -1);
   }, { passive: true });
@@ -8128,7 +8133,7 @@ function bookDoc(doc) {  // a part of the book laid out: a tap in its text turns
       hideLook();
       showBookmarkPick(false);
     }
-    if (lifts() && e.touches.length === 1 && globalThis.visualViewport.scale <= 1) {  // not foliate's to move: as it does, this also keeps the tablet from it
+    if (lifts() && e.touches.length === 1 && !zoomedIn()) {  // not foliate's to move: as it does, this also keeps the tablet from it
       e.preventDefault();
       e.stopPropagation();
       holdMoved(e);

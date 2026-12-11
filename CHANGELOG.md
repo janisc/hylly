@@ -3,6 +3,13 @@
 What changed in each version of Hylly, the newest first. How each part works is in the help page, the library page's
 **Help**.
 
+## Unreleased
+
+- An e-book's pages turn with a swipe again on a phone whose page was left zoomed in a little, too little to see:
+  each swipe moved the page a few pixels and turned nothing, while taps still turned, until the app was
+  closed. A zoom that only takes away the margins counts as none now; zoomed in further, one finger still
+  moves the page.
+
 ## 0.2.0 (2026-12-09)
 
 - Humble: a download no longer stops when Humble's list of your library comes a few items short of its own count (issue #1). Where an item came twice on its pages, a sign that they shifted, the list is read once more; if a few items are still missing (at most about 1%), the run carries on, keeps their titles as the last saved list had them, says how many items were left out, and ends partly done. A list shorter than that still stops, and now says how many items came twice and how many had no id.
