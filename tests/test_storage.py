@@ -646,7 +646,8 @@ def test_what_a_move_cut_short_left_beside_a_log_is_taken_back_in_at_the_next(tm
     young.write_text("another move under way\n", encoding="utf-8")
     (tmp_path / "download-log.txt.notahex1").write_text("someone else's\n", encoding="utf-8")
     log.write_text("y" * 150 + "\n", encoding="utf-8")
-    monkeypatch.setattr(storage, "LEFT_AGE", 0)  # as if the first were a minute old ...
+    # as if the first were a minute old ... (below 0: Windows can stamp a file just written a little ahead of the clock)
+    monkeypatch.setattr(storage, "LEFT_AGE", -60)
     os.utime(young, (time.time() + 3600, time.time() + 3600))  # ... and the other only just written
     assert storage.append_log(log, "new", 100) is True
     assert (tmp_path / "download-log.1.txt").read_text(encoding="utf-8") == "y" * 150 + "\na line a cut copy back left\n"
@@ -681,7 +682,7 @@ def test_a_leftover_is_taken_back_by_one_take_back_only(tmp_path, monkeypatch):
     log = tmp_path / "server.log"
     left = tmp_path / "server.log.0a1b2c3d"
     left.write_text("".join(f"left line {i}\n" for i in range(100)), encoding="utf-8")
-    monkeypatch.setattr(storage, "LEFT_AGE", 0)
+    monkeypatch.setattr(storage, "LEFT_AGE", -60)  # old at once: below 0, as Windows can stamp a file just written a little ahead of the clock
     real, inner = shutil.copyfileobj, []
 
     def another_take_back_meanwhile(source, target, *a):
