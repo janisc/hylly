@@ -9,6 +9,10 @@ What changed in each version of Hylly, the newest first. How each part works is 
   each swipe moved the page a few pixels and turned nothing, while taps still turned, until the app was
   closed. A zoom that only takes away the margins counts as none now; zoomed in further, one finger still
   moves the page.
+- A book's notes show, and a tap on a note's number goes to its note. Notes marked as such in an EPUB were
+  hidden: a book with all its notes in a chapter of their own had that chapter blank, and a tap on a
+  note's number said Loading and stopped at an empty page. After any link within a book, the bottom of the
+  page has the way back, *Back to 14%, where you were*, while you read on in the part the link went to.
 
 ## 0.2.0 (2026-12-09)
 

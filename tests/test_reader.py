@@ -880,6 +880,118 @@ process.stdout.write(JSON.stringify(out));
     assert out["bookmarkNoWay"] == "hidden"
 
 
+def test_a_link_within_a_book_goes_there_with_the_way_back_at_the_foot_of_the_page():
+    """A tap on a note's number in a book was foliate's bare jump, and there was no way back but to find the page again.
+    The reader goes there as to a bookmark now, only looking until a page is turned there, and the note at the foot of the
+    page says Back to 14%, where you were; a second link before reading on keeps the way back to the text. A link to the
+    page you're on needs none, a book not yet placed is left to foliate, and a book closed meanwhile shows nothing."""
+    script = """
+const els = {}, did = [];
+const $ = id => els[id] || (els[id] = { hidden: true, textContent: "", classList: { add() {}, remove() {} } });
+const linkNoteGone = () => {}, landing = going => going, backFromBookmark = () => did.push("back");
+const RD = { book: true, seq: 1, visiting: false, from: null, place: { cfi: "text-p66", fraction: .14, section: { current: 13 } } };
+let target = null;
+RD.view = { goTo: href => { did.push(`to ${href}`); if (target) RD.place = target; return Promise.resolve({}); } };
+/* part 1 */
+/* part 2 */
+/* part 3 */
+const tap = href => { let stopped = false; bookLinkIn({ detail: { href }, preventDefault: () => { stopped = true; } }); return stopped; };
+const settle = () => new Promise(ok => setTimeout(ok, 0));
+const note = () => $("rwayback").hidden ? "hidden" : { text: $("rwaytext").hidden ? null : $("rwaytext").textContent, button: $("rwaybtn").textContent };
+(async () => {
+  const out = {};
+  target = { cfi: "notes-p2", fraction: .79, section: { current: 29 } };
+  out.taken = tap("OEBPS/notes.xhtml#n32");
+  await settle();
+  out.there = [note(), RD.from, RD.visiting, RD.noteWithin, did.splice(0)];
+  RD.noteAction();
+  out.back = did.splice(0);
+  target = { cfi: "notes-p5", fraction: .8, section: { current: 29 } };
+  tap("OEBPS/notes.xhtml#n40");  // another note, before a page is turned
+  await settle();
+  out.again = [note(), RD.from];
+  hideNote(); RD.from = null; RD.visiting = false; target = null;
+  RD.place = { cfi: "text-p70", fraction: .15, section: { current: 13 } };
+  tap("OEBPS/text.xhtml#here");  // on this very page: foliate moves nothing
+  await settle();
+  out.samePage = [note(), RD.from, RD.visiting];
+  RD.place = null;
+  out.notPlaced = tap("OEBPS/text.xhtml#n1");
+  RD.place = { cfi: "text-p80", fraction: .2, section: { current: 14 } };
+  target = { cfi: "notes-p9", fraction: .82, section: { current: 29 } };
+  RD.view.goTo = () => { RD.seq++; RD.place = target; return Promise.resolve({}); };  // the book closed as it went
+  tap("OEBPS/notes.xhtml#n50");
+  await settle();
+  out.closed = note();
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+    out = in_the_page(script, (r"function showNote\(", r"function showWayBack\("), (r"const placeName = ", r"function bookmarkNote\("),
+                      (r"// A link to another part of the book: ", r"async function openBook\("))
+    back = {"text": None, "button": "Back to 14%, where you were"}
+    assert out["taken"] is True  # foliate's own jump is not made as well
+    assert out["there"] == [back, {"at": "text-p66", "pct": 0.14}, True, 29, ["to OEBPS/notes.xhtml#n32"]]
+    assert out["back"] == ["back"]  # the button goes back as from a bookmark
+    assert out["again"] == [back, {"at": "text-p66", "pct": 0.14}]
+    assert out["samePage"] == ["hidden", None, False]
+    assert out["notPlaced"] is False
+    assert out["closed"] == "hidden"
+    page = Path(serve.__file__).with_name("catalog_page.html").read_text(encoding="utf-8")
+    opening = page[page.index("async function openBook("):page.index("await view.open(book);")]
+    assert 'view.addEventListener("link", bookLinkIn);' in opening  # before the book's first page
+
+
+def test_a_link_s_way_back_stays_as_the_pages_turn_in_the_part_it_went_to():
+    """A note can run over more than one page: the way back after a link stays as the pages turn in the part of the book
+    the link went to, goes as they turn out of it or at a jump, and while it's there Finished? isn't asked over it, as
+    reading a note in a book's back matter is no end of the book. Any other note still goes at the first turn."""
+    script = """
+let finished = 0, asked = 0;
+const els = {}, $ = id => els[id] || (els[id] = { hidden: true, textContent: "" });
+let ME = null;
+const R = {}, MY = new Map(), PLACE_WAIT = 5000;
+const RD = { book: false, it: { id: "t" }, jumped: false, landing: null, storyEnd: 20, placeMark: "a", noteWithin: null, view: { isFixedLayout: false } };
+const BS = { line: "page" }, localStorage = { setItem() {} }, keepLocalPlace = () => {}, finishedHere = () => finished++, askFinished = () => asked++;
+for (const name of ["hideLook", "showBookmarkPick", "linkNoteGone", "bookLine", "bookmarkButton", "reelLabel", "forgetWayBack", "readFile", "queue", "sendPlaces"]) globalThis[name] = () => {};
+const fixedLayout = () => false, partsShown = () => [];
+/* part 1 */
+/* part 2 */
+/* part 3 */
+const shown = within => { $("rwayback").hidden = false; RD.noteWithin = within; };
+const at = (cfi, part) => bookPlace({ cfi, fraction: .8, section: { current: part, total: 34 }, location: {} });
+const out = {};
+shown(29);
+at("n2", 29);  // a page turned in the notes
+out.within = [$("rwayback").hidden, RD.noteWithin, asked];
+at("n3", 30);  // and on out of them
+out.outOf = [$("rwayback").hidden, RD.noteWithin, asked];
+shown(29); RD.jumped = true; RD.landing = {};
+at("t1", 29);  // a jump: Contents, a search's hit, the strip
+out.jump = [$("rwayback").hidden, RD.noteWithin];
+RD.jumped = false; RD.landing = null; shown(null);
+at("t2", 12);  // any other note: the first turn
+out.other = $("rwayback").hidden;
+clearTimeout(R.placeTimer);
+process.stdout.write(JSON.stringify(out));
+"""
+    out = in_the_page(script, (r"const hideNote = ", r"function showWayBack\("), (r"function placeMoved\(", r"async function sendOnePlace\("),
+                      (r"function bookPlace\(d\)", r"// Aa: the text's look"))
+    assert out["within"] == [False, 29, 0]
+    assert out["outOf"] == [True, None, 1]  # out of the notes: the note goes, and reading on is reading again
+    assert out["jump"] == [True, None]
+    assert out["other"] is True
+
+
+def test_the_reader_hides_none_of_a_book_s_notes():
+    """The book's style came with foliate's rule hiding every note (aside, epub:type footnote, endnote, note, rearnote),
+    which foliate's own reader shows in a box of its own when a note's link is tapped. This reader has no such box: a book
+    with all its notes in a chapter had that chapter blank, and a tap on a note's number said Loading and stopped at an
+    empty page."""
+    page = Path(serve.__file__).with_name("catalog_page.html").read_text(encoding="utf-8")
+    style = page[page.index('r.setStyles(`@namespace epub'):page.index("${FACES || \"\"}`);")]
+    assert "aside" not in style and "display: none" not in style
+
+
 def test_closing_a_book_lets_a_big_epubs_pieces_go():
     """RD.loader, with a big EPUB's pieces (up to 128 MB), was once let go only when the next title opened: after the book
     was closed the library carried them all."""

@@ -3810,7 +3810,9 @@ function placeMoved(at, pct, more = {}) {  // the reader has got somewhere. Wher
   }
   if (mark === RD.placeMark) return false;
   RD.placeMark = mark;
-  hideNote();  // a note over the page goes with its page, logged in or not (a book's end can come back after this)
+  // a note over the page goes with its page, logged in or not (a book's end can come back after this); a link's way back
+  // stays as the pages turn in the part it went to (bookPlace sees to that), and goes at a jump
+  if (RD.noteWithin == null || RD.jumped) hideNote();
   if (!ME) return true;  // kept by the reader in this browser: nothing more to do, but it did move
   forgetWayBack();
   const file = readFile(RD.it), share = Math.min(1, Math.max(0, pct));
@@ -3929,12 +3931,14 @@ function placeHere(it, p) {  // a place from the server, into what this browser 
 // Back to page 12", a title marked as finished, The end, Finished?, a bookmark visited. Only here, only then: nothing
 // else ever shows over the page. Each says what it sets, and the rest isn't shown: text; button, with what it does
 // (action); library, the way out; other, a second button's word and what it does; next, a title to read next, with what
-// it is (nextWord). The stars come after it, at a book's end (showRate). Its box and the ids in it (rway…) keep the name
+// it is (nextWord); within, the part of a book it stays in as the pages turn (a link's way back, bookLinkIn), going as
+// they turn out of it. The stars come after it, at a book's end (showRate). Its box and the ids in it (rway…) keep the name
 // of its first use, the way back.
-function showNote({ text, button = "", action = null, library = false, other = null, next = null, nextWord = "Next in the series" }) {
+function showNote({ text, button = "", action = null, library = false, other = null, next = null, nextWord = "Next in the series", within = null }) {
   linkNoteGone();  // the newest note is the one shown
   $("rrate").hidden = true;  // only a book's end asks for stars: showRate, after this
   $("rwaytext").textContent = text;
+  $("rwaytext").hidden = !text;  // a note that's its button alone
   $("rwaybtn").textContent = button;
   $("rwaybtn").hidden = !button;
   $("rnext").hidden = !next;
@@ -3950,9 +3954,10 @@ function showNote({ text, button = "", action = null, library = false, other = n
     $("rwayoff").onclick = () => { $("rwayoff").hidden = true; other[1](); };
   }
   RD.noteAction = action;
+  RD.noteWithin = within;
   $("rwayback").hidden = false;
 }
-const hideNote = () => { $("rwayback").hidden = true; };  // the page turned, the book closed, or its button pressed
+const hideNote = () => { $("rwayback").hidden = true; RD.noteWithin = null; };  // the page turned, the book closed, or its button pressed
 function showWayBack() {
   const back = stored(`hylly.back.${RD.it.id}`, null);
   if (!back) return hideNote();
@@ -6283,7 +6288,7 @@ async function openReader(it, inPlace = false, goal = null) {  // goal: a bookma
   if (RD.abort) RD.abort.abort();
   RD.abort = new AbortController();
   const seq = ++RD.seq;
-  Object.assign(RD, { it, pages: 0, n: 0, book: asBook(file), text: { scale: 1, seen: 0, sizes: new Map(), parts: new Set() }, toc: [], place: null, aspect: {}, placeMark: undefined, openedAt: NaN, storyEnd: null, askedDone: false, jumped: false, landing: null, pageSaid: null, loader: null, noteAction: null, goal, visiting: !!goal, from: null, lines: new Set(), list: listPlay || (SHEET.it === it && SHEET.back && SHEET.back.view === "list" ? SHEET.back.list : null) });
+  Object.assign(RD, { it, pages: 0, n: 0, book: asBook(file), text: { scale: 1, seen: 0, sizes: new Map(), parts: new Set() }, toc: [], place: null, aspect: {}, placeMark: undefined, openedAt: NaN, storyEnd: null, askedDone: false, jumped: false, landing: null, pageSaid: null, loader: null, noteAction: null, noteWithin: null, goal, visiting: !!goal, from: null, lines: new Set(), list: listPlay || (SHEET.it === it && SHEET.back && SHEET.back.view === "list" ? SHEET.back.list : null) });
   listPlay = null;
   $("rtitle").textContent = it.t;
   $("rsub").textContent = (it.a || []).join(", ") || file[1].toUpperCase();
@@ -7835,6 +7840,32 @@ function linkNoteGone() {
   $("rlinkout").hidden = true;
   $("rwayback").classList.remove("held");
 }
+// A link to another part of the book: a note's number, the note's own way back to the text, a book's own contents. foliate
+// would only jump. The reader goes there as to a bookmark, looking and not yet reading on (RD.visiting: your place stays
+// until a page is turned there), and the note at the foot of the page has the way back, Back to 14%, where you were, as
+// a Kindle's foot of the page has. Unlike a bookmark's it stays as the pages turn in the part the link went to, as a note
+// can run over more than one; it goes when it's taken, as the pages turn out of that part, at another jump, and with the
+// book. A link to the page you're on, or one that went nowhere, needs no way back.
+function bookLinkIn(e) {
+  const href = e.detail && e.detail.href;
+  if (!href || !RD.view || !RD.place) return;  // not yet placed: foliate's own jump
+  e.preventDefault();
+  if (!RD.visiting) RD.from = { at: RD.place.cfi, pct: RD.place.fraction || 0 };
+  RD.visiting = RD.jumped = true;
+  RD.openedAt = performance.now();  // settling there is no news, as when a book opens
+  const from = RD.from, seq = RD.seq;
+  const landed = () => {
+    if (RD.seq !== seq || RD.from !== from || !RD.place) return;  // the book closed, or went back or elsewhere meanwhile
+    if (RD.place.cfi === from.at) {
+      RD.from = null;
+      RD.visiting = false;
+      return hideNote();
+    }
+    showNote({ text: "", button: `Back to ${placeName(from)}, where you were`, action: backFromBookmark,
+      within: RD.place.section ? RD.place.section.current : null });
+  };
+  Promise.resolve(landing(RD.view.goTo(href))).then(landed, landed);
+}
 async function openBook(it, [path, ext, size], seq, signal) {  // seq and signal: this opening's own (openReader)
   try {
     const name = decodeURIComponent(path.split("/").pop()), apart = ext === "epub" && size > BOOK_WHOLE;
@@ -7876,6 +7907,7 @@ async function openBook(it, [path, ext, size], seq, signal) {  // seq and signal
     view.addEventListener("draw-annotation", e => e.detail.draw(RD.overlay.Overlayer.underline, { color: BOOKMARK_LINE, width: 2, writingMode: RD.upright ? "vertical-rl" : "" }));
     view.addEventListener("load", e => { PART_OF.set(e.detail.doc, e.detail.index); textSize(e.detail.doc, e.detail.index); bookDoc(e.detail.doc); bookAhead(e.detail.index); });
     view.addEventListener("external-link", bookLinkOut);  // a link to another site: the reader's to open, not foliate's
+    view.addEventListener("link", bookLinkIn);  // a link to another part of the book: there, with the way back
     view.addEventListener("relocate", e => {
       if (RD.liftPlace) RD.liftPlace.place = e.detail;
       else bookPlace(e.detail);
@@ -7938,7 +7970,10 @@ async function bookStyle() {  // the text settings, into the book's pages
   $("rbook").style.background = bg;
   $("rline").style.color = muted;
   $("rline").hidden = BS.line === "off";
-  // A fixed-layout book's pages are pictures of their own, drawn as the book has them: foliate's renderer for them takes no styles
+  // A fixed-layout book's pages are pictures of their own, drawn as the book has them: foliate's renderer for them takes no styles.
+  // A book's notes (aside, epub:type footnote, endnote, note, rearnote) show where the book has them. foliate's own reader hides
+  // them, as it shows each in a box of its own when its link is tapped; this one has no such box, and hidden, a book with all
+  // its notes in a chapter of their own had that chapter blank, and a tap on a note's number jumped to nothing
   if (r.setStyles) r.setStyles(`@namespace epub "http://www.idpf.org/2007/ops";
     html { color-scheme: ${dark ? "dark" : "light"}; font-size: calc(${SIZES[BS.size] || 118}% * var(--hylly-text, 1)); }
     html, body { background: ${bg} !important; color: ${ink} !important; }
@@ -7947,7 +7982,6 @@ async function bookStyle() {  // the text settings, into the book's pages
     p, li, blockquote, dd { line-height: ${SPACINGS[BS.spacing] || 1.55}; text-align: justify; -webkit-hyphens: auto; hyphens: auto; widows: 2; orphans: 2; }
     [align="left"] { text-align: left; } [align="right"] { text-align: right; } [align="center"] { text-align: center; }
     pre { white-space: pre-wrap !important; }
-    aside[epub|type~="endnote"], aside[epub|type~="footnote"], aside[epub|type~="note"], aside[epub|type~="rearnote"] { display: none; }
     ${fit.pad ? `body { box-sizing: border-box !important; padding-inline: ${fit.pad}px !important; }` : ""}
     ${FACES || ""}`);  /* the fonts last: @namespace must come first, and nothing in them can upset the rules above */
 }
@@ -8188,10 +8222,12 @@ function bookPlace(d) {  // the book moved: the bottom line, the strip, the plac
   bookLine();
   bookmarkButton();
   if (!$("rreel").hidden) reelLabel();
+  if (RD.noteWithin != null && !(d.section && d.section.current === RD.noteWithin)) hideNote();  // a link's way back: out of the part it went to
   const moved = placeMoved(d.cfi, d.fraction || 0, { note: ch });
   if (moved) RD.visiting = false;  // read on from a bookmark: your place from here on
   if (!RD.visiting) keepLocalPlace(RD.it, { at: d.cfi, pct: d.fraction || 0, note: ch });
-  if (moved && !RD.jumped && !RD.landing) {
+  // reading a note at the back of a book is no end of it: while its way back is there, Finished? isn't asked over it
+  if (moved && !RD.jumped && !RD.landing && RD.noteWithin == null) {
     // a fixed-layout book has next to no text to count by: its last page on the screen
     if (fixedLayout() ? d.section && partsShown().includes(d.section.total - 1) : (d.fraction || 0) >= 0.995 || (loc.total && loc.next >= loc.total - 1)) finishedHere();
     else if (RD.storyEnd !== null && d.section && d.section.current >= RD.storyEnd) askFinished();
