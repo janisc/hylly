@@ -192,7 +192,9 @@ def humble_items(root: Path) -> list[Item]:
             id=f"h:{p.machine_name}", source="humble", kind=t.found or t.kind, title=p.title, files=files,
             publisher=p.publisher, bundle=p.bundle, purchased=p.purchased, cover_url=_big_icon(p.icon),
             prefer=(recorded[stands].get("ext") or PurePosixPath(stands).suffix[1:]).lower() if stands else "",
-            extras={rel for rel in found if recorded[rel].get("role", "book") != "book"}, one_book=True,
+            # the file it stands on is its book, whatever its record says: one fetched as an extra when the rules took
+            # its kind of file for an extra (Humble's "other" files, before inventory.BOOK_PLATFORMS) became the book
+            extras={rel for rel in found if rel != stands and recorded[rel].get("role", "book") != "book"}, one_book=True,
         ))
     _humble_isbns(orders, items)
     return items
@@ -954,8 +956,16 @@ def folder_first(item: Item, title: str) -> str:
     return f"{telling[-1][0]} - {title}"
 
 
+def squashed(title: str, stem: str) -> bool:
+    """A shop's title that is only its file's name run together, "rendezvouswithrama" for rendezvouswithrama.epub:
+    no space, no capital, and the file name's letters and digits. Humble names some bundles' items so."""
+    return bool(title) and not re.search(r"\s", title) and title == title.lower() \
+        and title == re.sub(r"[\W_]", "", stem.lower())
+
+
 def titled(item: Item) -> tuple[str, str, str]:
-    """(title, series, number): the shop's title, else the file's. In a folder whose files are named by their
+    """(title, series, number): the shop's title, else the file's. The file's own title goes before a shop's that is
+    only the file's name run together (squashed). In a folder whose files are named by their
     titles, a name like "The Lantern Keeper (Harbor Lights Book 2)" gives the series, which then leaves the title."""
     m = said(item)
     stem = PurePosixPath(item.primary[0]).stem
@@ -966,7 +976,8 @@ def titled(item: Item) -> tuple[str, str, str]:
         own = name_title(item)
     if folder_series_author(item):
         own = f"{folder_series_author(item)} {own}"
-    title = item.title or own or stem
+    shop = "" if own and squashed(item.title, stem) else item.title
+    title = shop or own or stem
     series, number = m.get("series", ""), m.get("number", "")
     if not series and item.named:
         series, number = meta.series_in_brackets(stem)

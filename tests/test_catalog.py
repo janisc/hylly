@@ -423,6 +423,42 @@ def test_a_humble_comic_keeps_the_details_of_its_epub_and_never_reads_a_pdf_for_
         monkeypatch.setattr(meta, "read", lambda *a: pytest.fail("read again"))
 
 
+def test_a_humble_title_named_only_by_its_file_run_together_shows_the_book_s_own_title(tmp_path):
+    """Humble names some bundles' items by their file's name run together, "thelongdust" for thelongdust.epub: the
+    book's own title, The Long Dust, is shown. A title Humble really gives stays the shop's, whatever the file says,
+    and a run-together name stays where the file has no title of its own."""
+    other = OPF.replace("The Long Dust", "Lantern Wolf").replace("978-0-00-000000-2", "978-0-00-000000-3")
+    orders = {"K1": order("K1", "2024-01-01T10:00:00", "Humble Book Bundle: The Lantern Library", [
+        sub("thelongdust", "thelongdust", "Lantern Press", [("EPUB", "thelongdust.epub", 1)], platform="other"),
+        sub("lw", "Lantern Wolf Vol. 1", "Lantern Press", [("EPUB", "lw.epub", 1)])])}
+    (tmp_path / "state" / "humble").mkdir(parents=True)
+    (tmp_path / "state" / "humble" / "2026-01-01_0000.json").write_text(json.dumps(snapshot.sanitize(orders)), encoding="utf-8")
+    record = Manifest(tmp_path, "humble")
+    for t in plan.build(orders).titles:
+        rel = f"{t.folder}/{t.choice.filename}"
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        make_epub(tmp_path / rel, other if t.product.machine_name == "lw" else OPF)
+        record.add({"path": rel, "shop_id": t.product.machine_name, "size": (tmp_path / rel).stat().st_size,
+                    "ext": "epub", "md5": "x", "role": "book"})
+    catalog.build(tmp_path, log=lambda s: None)
+    assert sorted(r["t"] for r in data(tmp_path)) == ["Lantern Wolf Vol. 1", "The Long Dust"]
+    no_title = catalog.Item(id="h:thelongdust", source="humble", kind="book", title="thelongdust",
+                            files=[("humble/x/thelongdust.epub", "epub", 1)], meta={})
+    assert catalog.titled(no_title)[0] == "thelongdust"
+    assert not catalog.squashed("Driftwood", "driftwood") and not catalog.squashed("driftwood", "driftwood-2")
+    assert catalog.squashed("talesfromthelanternroad", "Tales_From the-Lantern Road")
+
+
+def test_a_humble_file_recorded_as_an_extra_is_the_book_once_it_is_the_one_its_title_stands_on(tmp_path):
+    """A comic's CBZ that Humble listed under "other" was fetched as an extra while the rules took such files for
+    extras; now it is the comic's chosen file, and the catalog reads it as its book, whatever its record says."""
+    humble_title(tmp_path, "Humble Comics Bundle: Lantern Wolf", [("CBZ", "lw.cbz", 1), ("Maps (PDF)", "maps.pdf", 1)],
+                 {"lw.cbz": ({"role": "extra"}, pictures), "maps.pdf": ({"role": "extra"}, b"%PDF-1.4")})
+    (item,) = catalog.humble_items(tmp_path)
+    assert [PurePosixPath(rel).name for rel in item.extras] == ["maps.pdf"]
+    assert PurePosixPath(item.primary[0]).name == "lw.cbz"
+
+
 def test_another_book_beside_an_itch_io_item_lends_it_nothing(tmp_path, monkeypatch):
     """A folder of itch.io's, DriveThruRPG's, StoryBundle's or yours may hold other books: only a Humble title's book
     files are one book. The item keeps its shop's own text."""

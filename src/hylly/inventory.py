@@ -10,6 +10,9 @@ from urllib.parse import unquote, urlsplit
 MIB = 1024 * 1024
 
 GAME_PLATFORMS = {"windows", "mac", "linux", "android", "asmjs", "ios"}
+# Where Humble lists a book's own files: under "ebook", and under "other" for some bundles (a publisher's whole
+# library of EPUBs, a comic's CBZ beside its EPUB). A file there in a book's format is the book; any other, an extra.
+BOOK_PLATFORMS = ("ebook", "other")
 # Which formats are books, audio or video (formats.toml), and the labels that make a file an extra, audio or
 # video whatever its format ([labels] in kinds.toml), are rules: rules.current().
 
@@ -87,9 +90,9 @@ def file_role(platform: str, ext: str, label: str) -> str:
         return "video"
     if platform in GAME_PLATFORMS:
         return "game"
-    if platform == "ebook" and ext in r.shop_formats and r.labels["extra"].find(label or "") is None:
+    if platform in BOOK_PLATFORMS and ext in r.shop_formats and r.labels["extra"].find(label or "") is None:
         return "book"
-    if platform in ("ebook", "other"):
+    if platform in BOOK_PLATFORMS:
         return "extra"
     return "other"
 

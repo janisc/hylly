@@ -13,6 +13,10 @@ What changed in each version of Hylly, the newest first. How each part works is 
   hidden: a book with all its notes in a chapter of their own had that chapter blank, and a tap on a
   note's number said Loading and stopped at an empty page. After any link within a book, the bottom of the
   page has the way back, *Back to 14%, where you were*, while you read on in the part the link went to.
+- Humble: a bundle whose books Humble lists under *other*, not as e-books, is downloaded like any other. Each
+  of its books was asked about as an item of extras only (*Is it a title?*), so none came by itself. Where
+  Humble names a title only by its file's name run together, such as *thelongdust*, the library page shows
+  the book's own title, *The Long Dust*.
 
 ## 0.2.0 (2026-12-09)
 

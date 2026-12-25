@@ -12,7 +12,7 @@ from hylly import download as dl, paths, plan, rules, snapshot
 from hylly.inventory import MIB, FileOption
 from hylly.manifest import Manifest
 
-from helpers import ICON, ORDERS, ascii_titles, order, sub
+from helpers import ICON, ORDERS, ascii_titles, order, struct, sub
 
 
 def titles_by_id(result):
@@ -50,6 +50,24 @@ def test_languages_parts_and_extras():
     assert puzzles.choice.filename == "pz.epub"
     assert [f.filename for f in puzzles.extras] == ["pz_maps.pdf"]  # the video is not an extra
     assert "pdfquality_warning_comics" not in {p.machine_name for p in plan.build(ORDERS).products}
+
+
+def test_a_book_humble_lists_under_other_is_the_book_and_a_file_of_another_kind_there_an_extra():
+    """Humble lists some bundles' books under the platform "other", not "ebook": a publisher's library of EPUBs, a
+    comic's CBZ beside its EPUB. A file there in a book's format is a book of its title, as under "ebook", so it is
+    downloaded with no question asked; a ZIP there stays an extra, and an item with only that is no title."""
+    comic = {**sub("lw1", "Lantern Wolf Vol. 1", "Gloamlight Comics", []), "downloads": [
+        {"platform": "ebook", "download_struct": [struct("EPUB", "lw1.epub", 2)]},
+        {"platform": "other", "download_struct": [struct("CBZ", "lw1.cbz", 60)]}]}
+    orders = {
+        "K1": order("K1", "2024-01-01T10:00:00", "Humble Book Bundle: The Lantern Library", [
+            sub("thelongdust", "thelongdust", "Lantern Press", [("EPUB", "thelongdust.epub", 2)], platform="other"),
+            sub("inkwell", "Inkwell Studio", "Inkwell", [("ZIP", "inkwell_installer.zip", 50)], platform="other")]),
+        "K2": order("K2", "2024-02-01T10:00:00", "Humble Comics Bundle: Lantern Wolf", [comic])}
+    t = titles_by_id(plan.build(orders))
+    assert [(f.filename, f.role) for f in t["thelongdust"].product.files] == [("thelongdust.epub", "book")]
+    assert "inkwell" not in t
+    assert (t["lw1"].kind, t["lw1"].choice.filename) == ("comic", "lw1.cbz")  # the tablet's first, though under "other"
 
 
 def settings(text: str) -> None:
