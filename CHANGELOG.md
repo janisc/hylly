@@ -29,6 +29,9 @@ What changed in each version of Hylly, the newest first. How each part works is 
   of each (the first of your `[download]` list that Manning offers: the EPUB of a programming book, else the
   PDF), each checked by the MD5 its file server gives. An early-access book's new version comes with
   `--update`. Its login is your browser's session cookie: `hylly login manning`.
+- Hylly takes pull requests now, read with care rather than quickly: CONTRIBUTING.md says how to send a change,
+  each commit signed off under the Developer Certificate of Origin. Anything bigger than a small fix starts with an
+  issue.
 
 ## 0.2.0 (2026-12-09)
 

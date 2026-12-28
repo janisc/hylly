@@ -226,7 +226,7 @@ Hylly is an independent, unofficial project, not affiliated with, endorsed by or
 ## For developers
 
 - **Tests:** `uv run pytest`, in a checkout of the source after `uv sync --python 3.14`: all of them, as CI runs them, in several minutes. For a quicker answer while you work, `uv run pytest -m "not slow"` leaves out the few that take seconds each, and one file runs the tests of one module: most modules have a file of their own name, such as `uv run pytest tests/test_catalog.py` for `catalog.py`. Everything runs against small made-up libraries and fake shop servers, never the network or your settings.
-- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md): how to try it, where to start reading, and the tests that fail on purpose.
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md): issues and pull requests, how to send a change, how to try it, where to start reading, and the tests that fail on purpose.
 - **Design notes:** [the parts, and why they're so](docs/architecture.md), [the database](docs/database.md), [downloads](docs/downloads.md) (and how to add a shop), [catalog and server](docs/catalog.md), [lookup sources](docs/lookups.md) (and how to add one), [stars and reviews](docs/reviews.md) (a small state machine).
 - **Words:** [the glossary](docs/glossary.md), one name for each thing, in the code and the docs alike.
 - **Changing it:** [what stays put](docs/architecture.md#what-stays-put) for those who depend on Hylly, and [the code's style](docs/architecture.md#adding-to-it): no formatter, so a change never reformats a whole file.

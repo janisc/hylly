@@ -1,13 +1,39 @@
 # Contributing to Hylly
 
-Thank you for looking. This page is for anyone reading or changing Hylly's code: how to try it, where to start
-reading, and the tests that fail on purpose, with what to do then. An AI assistant starts at [AGENTS.md](AGENTS.md).
+Thank you for looking. This page is for anyone reading or changing Hylly's code: what is taken, how to send a change,
+how to try it, where to start reading, and the tests that fail on purpose, with what to do then. An AI assistant starts
+at [AGENTS.md](AGENTS.md).
 
-## What is taken now
+## What is taken
 
-Hylly 0.1 takes issues: a defect, with what you ran, `hylly --version`, and what it wrote on standard error, or an idea.
-It doesn't take pull requests yet, nor translations: every word Hylly shows is English, written where it's used.
-Before you paste `hylly doctor` or a log into an issue, take out your folders, names and titles.
+- **Issues:** a defect, with what you ran, `hylly --version`, and what it wrote on standard error; or an idea. Before
+  you paste `hylly doctor` or a log into an issue, take out your folders, names and titles. A security problem goes
+  privately, by the repository's *Security* tab (*Report a vulnerability*), never into an issue.
+- **Pull requests:** fixes and new features. Each is read with care rather than quickly, so there is no promise of how
+  soon. For anything bigger than a small fix (a new shop or lookup source, a new command, a change to the library page),
+  open an issue first, so that the way can be agreed before the work.
+- **Not translations:** every word Hylly shows is English, written where it's used.
+
+## Sending a change
+
+1. Start from `main`, one change to a pull request, with its tests: a test that fails without the change and holds with
+   it. Run the test file of what you changed and `tests/test_parts.py` ([Tests](#tests), below); the pull request's
+   checks run the whole suite on Linux, Windows and macOS. A first pull request's checks wait until they are started
+   by hand, as GitHub has it for someone new to a project.
+2. Its words with it: a change people see goes into the help page and the docs where they say it, and gets a line in
+   [CHANGELOG.md](CHANGELOG.md) ([The code's style](#the-codes-style), below). Made-up names only, in the tests,
+   the examples and the commit messages alike.
+3. Sign off each commit (`git commit -s`, which adds `Signed-off-by:` with the name and email you commit with). By it
+   you certify the [Developer Certificate of Origin](https://developercertificate.org/): that the change is yours to
+   give under Hylly's licence. A change comes in under that licence, AGPL-3.0-or-later, as the rest of Hylly is; there
+   is no contributor agreement to sign.
+4. A new shop needs an account of your own there to test it against, and its terms read on automated access first:
+   [Writing a shop](docs/downloads.md#writing-a-shop) says the rest, and `.claude/skills/add-shop/SKILL.md` takes an AI
+   assistant through it. A new lookup source likewise, in [lookups](docs/lookups.md).
+5. Made with an AI assistant: welcome, as Hylly itself is. The same rules hold, it starts at [AGENTS.md](AGENTS.md), and
+   you answer for what you send, so read it through before you do.
+6. Once it is reviewed and its tests pass on all three systems, the change is taken into `main`, as it is or rebased
+   onto it, with you as its author; the pull request then says where it went.
 
 ## Trying it
 
