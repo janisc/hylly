@@ -1,5 +1,5 @@
-"""Manning's draft (manning.py): the login's check against made-up answers, never the network. The listing, the files and
-their links come with their own tests once the probes have shown them (docs/manning-plan.md)."""
+"""Manning (manning.py), against made-up answers, never the network: the login's check, the dashboard's list read into
+its books, one format of each, an early-access book's version, and a download through the core from start to end."""
 
 from __future__ import annotations
 
