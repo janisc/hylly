@@ -75,6 +75,8 @@ SHOPS: dict[str, Shop] = {shop.id: shop for shop in (
          "A DriveThruRPG download", kind="rpg", update=True, bundles=False, link_refreshes=3, maker="Others"),
     Shop("itchio", "itch.io", "itch.io", "itch.io", "i", ("itchio", "itchio-bundles"), ("survey", "claim", "download"),
          "An itch.io survey, claim or download", trusted_pdfs=False, link_refreshes=3, beside=True),
+    Shop("manning", "Manning", "Manning Publications", "manning.com", "m", ("manning",), ("download",),
+         "A Manning download", kind="tech", update=True, bundles=False, maker="Manning"),  # a draft: manning.py
 )}
 
 

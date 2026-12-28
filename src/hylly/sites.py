@@ -56,6 +56,7 @@ SITES = {  # site: (what its saved value is, file name in the logins folder, env
     **{sid: (s.key, f"{sid}-{s.word}.txt", f"HYLLY_{sid.upper()}_{s.word.upper()}") for sid, s in LOOKUPS.items() if s.key},
     "itchio": ("API key", "itchio-key.txt", "HYLLY_ITCHIO_KEY"),
     "itchio-bundles": ("itchio", "itchio-session.txt", "HYLLY_ITCHIO_SESSION"),
+    "manning": ("JSESSIONID", "manning-session.txt", "HYLLY_MANNING_SESSION"),  # www.manning.com's session
 }
 KEYS = {"drivethrurpg", "itchio", *(sid for sid, s in LOOKUPS.items() if s.key)}  # a key or token from the site, not a browser cookie
 ENDED_THERE = {  # a shop's login: (what it is, how it ends at the site), for hylly login --forget: only the file goes
@@ -67,6 +68,8 @@ ENDED_THERE = {  # a shop's login: (what it is, how it ends at the site), for hy
     "itchio": ("your itch.io API key", "revoke it at itch.io > Settings > API keys"),
     "itchio-bundles": ("your itch.io login, for the bundles", "log out of itch.io in the browser it came from, or change "
                                                               "your password there"),
+    "manning": ("your Manning login", "log out of manning.com in the browser it came from, or change your password "
+                                      "there"),
 }  # a lookup source's key: from its row (cli._ended_there)
 # Where each browser shows a site's cookies, as the help's "Not logged in" says it: for hylly login's prompt and
 # itch.io's refusal

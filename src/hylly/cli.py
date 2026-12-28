@@ -332,7 +332,7 @@ def cmd_init(args) -> None:  # noqa: D103
 
 
 COOKIES = {"humble": (SITES["humble"][0], "www.humblebundle.com"), "storybundle": ("_storybundle31_session", "storybundle.com"),
-           "itchio-bundles": ("itchio", "itch.io")}  # the logins that are a browser's cookie: its name, and the site's own name
+           "itchio-bundles": ("itchio", "itch.io"), "manning": ("JSESSIONID", "www.manning.com")}  # the logins that are a browser's cookie: its name, and the site's own name
 
 
 def cmd_login(args) -> None:
@@ -369,6 +369,10 @@ def cmd_login(args) -> None:
 
             size, bundles = itchio_survey.check_cookie(given)
             return f"itch.io accepted it: your bundles page opened ({size_words(size)}, {many(bundles, 'bundle link')})."
+        if site == "manning":
+            from . import manning
+
+            return f"Manning accepted it: your dashboard's list opened ({many(manning.check_cookie(given), 'book')})."
         if site == "humble":
             from .humble import HumbleClient
 
