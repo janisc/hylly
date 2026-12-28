@@ -245,6 +245,18 @@ def tree_ops(source: Path, into: str, strip: str = "", passed: list[str] | None 
 
     books = rules.current().book_suffixes
     ops = []
+    for src in files_under(source, passed, lambda name: folders.is_book(name, books)):
+        rel = src.relative_to(source)
+        name = (src.stem.removesuffix(strip) if strip else src.stem) + src.suffix
+        sub = "/".join(rel.parts[:-1])
+        ops.append(Op(src, f"{into}/{sub}/{name}" if sub else f"{into}/{name}"))
+    return sorted(ops, key=lambda op: str(op.src))
+
+
+def files_under(source: Path, passed: list[str] | None = None, wanted: Callable[[str], bool] = lambda name: True):
+    """The files under source whose names are wanted, as hylly add and a seed (download.seed) walk a folder: following
+    no link, as a folder's may lead back here, or anywhere, and passing over a folder it isn't allowed to read, named as
+    it's met (and in passed, for the result). Any other trouble is raised: it mustn't pass for "nothing there"."""
     def only_this_is_gone(e: OSError) -> bool:  # any other trouble mustn't pass for "no such book": the books would just be left out
         return isinstance(e, FileNotFoundError) and not share_is_gone(e)
 
@@ -266,14 +278,10 @@ def tree_ops(source: Path, into: str, strip: str = "", passed: list[str] | None 
 
     for folder, subfolders, names in os.walk(source, onerror=unreadable):
         subfolders[:] = [d for d in subfolders if not leads_elsewhere(Path(folder) / d)]  # one may lead back here, or anywhere
-        for book in names:
-            src = Path(folder) / book
-            if folders.is_book(book, books) and not leads_elsewhere(src):
-                rel = src.relative_to(source)
-                name = (src.stem.removesuffix(strip) if strip else src.stem) + src.suffix
-                sub = "/".join(rel.parts[:-1])
-                ops.append(Op(src, f"{into}/{sub}/{name}" if sub else f"{into}/{name}"))
-    return sorted(ops, key=lambda op: str(op.src))
+        for name in names:
+            src = Path(folder) / name
+            if wanted(name) and not leads_elsewhere(src):
+                yield src
 
 
 def stays_inside(dest: str, into: str) -> bool:

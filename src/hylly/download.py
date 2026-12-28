@@ -640,7 +640,9 @@ class Downloader:
                 known["md5"] = md5_of(dest).hexdigest()
             return known["md5"]
 
-        if ((job.size or job.md5 or record is None) and (not job.size or size == job.size)
+        # a listed size the shop doesn't hold its files to (not Shop.exact: itch.io's may be a package's unpacked size)
+        # never overrules its MD5, as the download's own check doesn't (check)
+        if ((job.size or job.md5 or record is None) and (not job.size or size == job.size or (job.md5 and not job.exact))
                 and (not job.md5 or md5() == job.md5)):
             return (True, job.md5, "shop") if job.md5 else (True, md5(), "adopted")
         if record is not None and size == record.get("size") and (not record.get("md5") or md5() == record["md5"]):
@@ -1086,28 +1088,39 @@ def seed(
     sources: list[Path], jobs: list[Job], root: Path, manifest: Manifest, *, dry_run: bool = False,
     log: Callable[[str], None] = print,
 ) -> dict[str, list]:
-    """Copy files from other folders that are planned files (same size and the shop's MD5: Humble's, for hylly humble
-    seed) into their place in the library, each checked as hylly add checks its copies, and tried again while a share
-    drops out (copies.copy_in). The next download run then adopts them instead of fetching. Sources are only read.
+    """Copy files from other folders that are planned files (same size and the shop's MD5: hylly humble seed's, or a
+    download's with --from, every shop's that lists one) into their place in the library, each checked as hylly add
+    checks its copies, and tried again while a share drops out (copies.copy_in). The download then adopts them instead
+    of fetching (Downloader.already_there). Sources are only read, walked as hylly add walks its source
+    (copies.files_under: no link followed, a folder it isn't allowed to read passed over and named, in "passed"); only a
+    file of a planned file's size is read, for its MD5, and one that can't be read is a failure, the others going on.
     As with hylly add, the files found are copied only if the library's disk has room for them all, and the run stops
     (Exit) when the disk fills up, stops taking copies or isn't there any more (copies.DiskWatch)."""
-    from .copies import DiskWatch, copy_in, room_for  # copies takes md5_of from here: imported once both are loaded
+    from .copies import DiskWatch, copy_in, files_under, room_for  # copies takes md5_of from here: imported once both are loaded
 
+    # a shop that lists each file's very size (Shop.exact: Humble's) has a file of that size read; one whose sizes may
+    # be off (itch.io's, a package's unpacked size say) every file of its extension, as only the MD5 can tell
     by_size: dict[int, list[Job]] = {}
+    by_ext: dict[str, list[Job]] = {}
     for j in jobs:
-        if j.md5 and j.size:
+        if j.md5 and j.exact and j.size:
             by_size.setdefault(j.size, []).append(j)
-    names = {j.filename.lower(): j for j in jobs}
-    report: dict[str, list] = {"copied": [], "already": [], "other_version": [], "unknown": [], "failed": []}
+        elif j.md5:
+            by_ext.setdefault(j.ext.lower(), []).append(j)
+    names = {j.filename.lower(): j for j in jobs if j.filename}
+    report: dict[str, list] = {"copied": [], "already": [], "other_version": [], "unknown": [], "failed": [], "passed": []}
     todo: dict[str, tuple[Path, Job]] = {}  # by the file's place: one met twice is copied once
     for src in sources:
-        for f in sorted(p for p in src.rglob("*") if p.is_file()):
-            size = f.stat().st_size
-            candidates = by_size.get(size, [])
-            match = None
-            if candidates:
-                digest = md5_of(f).hexdigest()
-                match = next((j for j in candidates if j.md5 == digest), None)
+        for f in sorted(files_under(src, report["passed"])):
+            try:
+                size = f.stat().st_size
+                candidates = by_size.get(size, []) + by_ext.get(f.suffix.lower().lstrip("."), [])
+                digest = md5_of(f).hexdigest() if candidates else ""
+            except OSError as e:  # one it can't read, say a file another program holds: copied by no one
+                report["failed"].append((f, f"couldn't be read: {e.strerror or e}"))
+                log(f"FAILED to read {f}: {e.strerror or e}")
+                continue
+            match = next((j for j in candidates if j.md5.lower() == digest), None)
             if not match:
                 same_name = names.get(f.name.lower())
                 report["other_version" if same_name else "unknown"].append((f, same_name))
@@ -1124,7 +1137,7 @@ def seed(
     watch = DiskWatch(root)
     if todo:
         watch.still_there(0, 0)  # before the room is asked for, which makes the library's folder if it isn't there
-        room_for(root, (match.size for _, match in todo.values()))  # an older version in the way is kept: no room comes free
+        room_for(root, (f.stat().st_size for f, _ in todo.values()))  # an older version in the way is kept: no room comes free
     for n, (f, match) in enumerate(todo.values(), 1):
         watch.still_there(len(report["copied"]), len(report["failed"]))  # unmounted on the way, the system disk would fill
         dest = root / match.path
@@ -1134,7 +1147,7 @@ def seed(
                 supersede(root, match.path)
 
         try:
-            copy_in(f, dest, match.md5, match.path, before=older_aside)
+            copy_in(f, dest, match.md5.lower(), match.path, before=older_aside)
         except (OSError, InUse) as e:  # InUse: its older version, open in another program, can't go aside
             report["failed"].append((f, str(e)))
             log(f"FAILED to seed {f}: {e}")
@@ -1142,7 +1155,7 @@ def seed(
             continue
         watch.fine()
         report["copied"].append((f, match))
-        log(f"seeded {mb(match.size):>11}  {match.title} <- {f}")
+        log(f"seeded {mb(f.stat().st_size):>11}  {match.title} <- {f}")
     return report
 
 

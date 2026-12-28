@@ -740,6 +740,18 @@ def test_hylly_download_walks_the_same_list_of_shops(tmp_path, monkeypatch):
     assert reached == ["itchio", "humble"]
 
 
+def test_hylly_download_from_folders_gives_them_to_every_shop_s_run(tmp_path, monkeypatch):
+    """hylly download --from FOLDER (again for more): each shop's download looks in the same folders, in the order given."""
+    from hylly.logins import SITES
+
+    given = {}
+    for shop in shops.SHOPS:
+        monkeypatch.setenv(SITES[shop][2], "a login")
+        monkeypatch.setattr(cli, f"cmd_{shop}", lambda args: given.__setitem__(args.command, args.from_folders))
+    cli.main(["download", "--library", str(tmp_path / "library"), "--from", "old one", "--from", "old two"])
+    assert given == {shop: ["old one", "old two"] for shop in shops.SHOPS}
+
+
 def test_seed_copies_matching_files_and_leaves_sources(tmp_path):
     old = tmp_path / "old"
     old.mkdir()
@@ -754,6 +766,27 @@ def test_seed_copies_matching_files_and_leaves_sources(tmp_path):
     assert len(report["other_version"]) == 1 and len(report["unknown"]) == 1
     assert (root / jobs[0].path).read_bytes() == blob(3000) and (old / "lw1.cbz").exists()
     assert dl.seed([old], jobs, root, m, log=lambda s: None)["already"]  # second time: nothing to copy
+
+
+def test_a_file_with_the_shop_s_md5_is_there_though_a_listed_size_the_shop_isn_t_held_to_differs(tmp_path):
+    """A file in its place whose MD5 is the one the shop lists is the file, though the size the shop lists differs,
+    where the shop doesn't hold its files to their listed sizes (not Shop.exact: itch.io's may be a package's unpacked
+    size), as the download's own check takes it; where it does (Humble's), a size that differs is another file, and
+    is fetched again. A seed finds such a file alike: by its MD5 alone, among the files of its extension."""
+    data, library, old = blob(1000), tmp_path / "library", tmp_path / "old"
+    exact = dataclasses.replace(make_job("lantern.epub", data), size=5000)
+    loose = dataclasses.replace(exact, exact=False)
+    old.mkdir()
+    (old / "saved by another program.epub").write_bytes(data)
+    manifest = dl.Manifest(library, "itchio")
+    assert not dl.seed([old], [exact], library, manifest, log=lambda s: None)["copied"]  # not of the size it's held to
+    copied = dl.seed([old], [loose], library, manifest, log=lambda s: None)["copied"]
+    dest = library / loose.path
+    assert [job for _, job in copied] == [loose] and dest.read_bytes() == data
+    downloader = dl.Downloader(library, manifest, refresh=lambda job: job.url)
+    assert downloader.already_there(loose, dest) == (True, loose.md5, "shop")
+    assert downloader.already_there(exact, dest) == (False, None, "")
+    assert downloader.already_there(dataclasses.replace(loose, md5="0" * 32), dest) == (False, None, "")  # another file
 
 
 def test_a_listing_corrected_to_the_md5_the_file_has_is_no_change(tmp_path):
@@ -2134,6 +2167,87 @@ def test_every_shop_s_download_command_fetches_its_files_records_them_and_ends_w
     failures = tmp_path / "state" / shops.SHOPS[shop].failures
     assert not failures.exists() or list(csv.DictReader(failures.open(encoding="utf-8-sig", newline=""))) == []
     assert "0 failed" in (tmp_path / "state" / "download-log.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("shop", STAND_INS)
+def test_every_shop_s_download_from_a_folder_copies_in_the_files_it_has_and_fetches_the_rest(shop, tmp_path, monkeypatch, capsys):
+    """hylly SHOP download --from FOLDER, for files another program saved before, in folders of its own: a file there
+    that is one to download, by its size and the MD5 the shop lists, whatever its name or folder, is copied into its
+    place and recorded as checked by the shop's MD5, not fetched; the rest are fetched as ever, a shop's that lists no
+    MD5 (StoryBundle's) all of them. A dry run copies nothing; the folder is only read; a run after it fetches nothing."""
+    fetched, answer = [], good_answers(shop, monkeypatch)
+
+    def files(request):
+        fetched.append(request.url.path)
+        return answer(request)
+
+    def run(*argv) -> str:
+        try:
+            cli.main([shop, "download", *argv])
+        except SystemExit as e:
+            assert e.code == exits.OK, capsys.readouterr()
+        return capsys.readouterr().out
+
+    monkeypatch.setattr(dl, "Downloader", functools.partial(dl.Downloader, transport=STAND_INS[shop](monkeypatch, files), backoff=0))
+    monkeypatch.setattr(cli, "_check_space", lambda root, need: None)
+    first, old, library = tmp_path / "first", tmp_path / "old", tmp_path / "library"
+    home = os.environ["HYLLY_HOME"]
+    monkeypatch.setenv("HYLLY_HOME", str(tmp_path / "another-settings-folder"))  # one database, one library
+    run("--library", str(first))  # what another program brought, laid out its own way
+    before = {e["path"]: e for e in dl.Manifest(first, shop).entries.values()}
+    monkeypatch.setenv("HYLLY_HOME", home)
+    for n, path in enumerate(sorted(before)):
+        (old / "Other Tool" / str(n)).mkdir(parents=True)
+        shutil.copyfile(first / path, old / "Other Tool" / str(n) / f"saved-{n}{Path(path).suffix}")
+    (old / "notes.txt").write_text("not a shop's file")
+    there = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
+    listed = {path for path, e in before.items() if e["md5_source"] == "shop"}  # the shop listed their MD5s
+    assert listed or shop == "storybundle"
+
+    fetched.clear()
+    said = run("--library", str(library), "--from", str(old), "--dry-run")
+    assert f"From your folders: {words.many(len(listed), 'file')}" in said and "would be copied in" in said
+    assert not fetched and not (library / shop).exists()  # nothing copied or fetched
+
+    said = run("--library", str(library), "--from", str(old))
+    assert "copied in, the shop's own by its MD5" in said
+    entries = {e["path"]: e for e in dl.Manifest(library, shop).entries.values()}
+    assert sorted(entries) == sorted(before)  # each in its place, as a download puts it
+    assert {path for path, e in entries.items() if e.get("adopted")} == listed
+    assert len(fetched) == len(before) - len(listed)  # only the others came from the shop
+    for path, e in entries.items():
+        assert (library / path).read_bytes() == (first / path).read_bytes()
+        if path in listed:
+            assert e["md5_source"] == "shop" and e["md5_ok"] is True and e["md5"] == before[path]["md5"], e
+    assert {p: p.read_bytes() for p in old.rglob("*") if p.is_file()} == there  # only read
+
+    fetched.clear()
+    run("--library", str(library), "--from", str(old))
+    assert not fetched  # all done
+
+
+def test_a_download_from_a_folder_it_can_t_read_or_that_overlaps_the_library_asks_the_shop_nothing(tmp_path, monkeypatch, capsys):
+    """--from is checked before the shop is asked anything, as hylly add checks its source: a folder that isn't there
+    (code 5, LOCAL), and one that is the library, inside it or holds it (code 2, USAGE), whose files would be taken for
+    copies of themselves. hylly humble seed checks its folders alike, once it has the orders (a missing snapshot is
+    said first, as what comes first), before anything is copied."""
+    asked = []
+    monkeypatch.setattr(humble, "Library", lambda *a, **k: asked.append(a))
+    monkeypatch.setattr(cli.snapshot, "load", lambda path: [])  # the seed's orders: none
+    monkeypatch.setattr(plan, "for_library", lambda *a: None)
+    monkeypatch.setattr(humble, "titles_of", lambda *a: [])
+    monkeypatch.setattr(dl, "seed", lambda *a, **k: asked.append(a))
+    library = tmp_path / "library"
+    (library / "humble").mkdir(parents=True)
+    for folder, code in ((tmp_path / "not there", exits.LOCAL), (library, exits.USAGE), (library / "humble", exits.USAGE),
+                         (tmp_path, exits.USAGE)):
+        with pytest.raises(SystemExit) as e:
+            cli.main(["humble", "download", "--library", str(library), "--from", str(folder)])
+        assert e.value.code == code, (folder, capsys.readouterr())
+        with pytest.raises(SystemExit) as e:
+            cli.main(["humble", "seed", str(folder), "--library", str(library), "--snapshot", str(tmp_path / "s.json")])
+        assert e.value.code == code, (folder, capsys.readouterr())
+    assert not asked
 
 
 def test_humble_s_download_command_asks_for_a_fresh_link_when_one_has_expired(tmp_path, monkeypatch):

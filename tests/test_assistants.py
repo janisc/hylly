@@ -318,7 +318,9 @@ def test_a_seed_with_failed_files_says_so(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(plan, "for_library", lambda *a: None)
     monkeypatch.setattr(humble, "titles_of", lambda *a: [])
     monkeypatch.setattr(dl, "seed", lambda *a, **k: {"copied": [], "already": [], "other_version": [], "unknown": [], "failed": [(tmp_path / "a.epub", "an error")]})
-    code, said = exit_of(capsys, "humble", "seed", str(tmp_path), "--snapshot", str(tmp_path / "s.json"), "--library", str(tmp_path))
+    old, library = tmp_path / "old", tmp_path / "library"  # apart: a folder overlapping the library is refused
+    old.mkdir()
+    code, said = exit_of(capsys, "humble", "seed", str(old), "--snapshot", str(tmp_path / "s.json"), "--library", str(library))
     assert code == exits.PARTLY and "couldn't be copied" in said
 
 

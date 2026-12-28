@@ -331,14 +331,23 @@ def shop_download(a, shop, by: str = "", jobs: int = 2) -> None:
     if shop.update:
         a.add_argument("--update", action="store_true",
                        help=f"also fetch files {shop.label} has a newer version of (old ones go to superseded/)")
+    _from(a)
     _dry(a, "only list what would be downloaded: it reads your library on the site, downloads nothing and saves no snapshot")
     _result(a)
     _both(a)
 
 
+def _from(a) -> None:
+    """--from FOLDER, a download's (every shop's, and hylly download's for each): cli._seed_from."""
+    a.add_argument("--from", dest="from_folders", action="append", metavar="FOLDER",
+                   help="first copy in the files to download that this folder has already, as another program saved "
+                        "them: by the shop's MD5, whatever their names (only read; again for more folders)")
+
+
 # The options of a shop's download that choose no titles, which a LIST takes beside it (cli._shop_download); every other
 # one of them chooses titles (--title, --kind, a shop's own: --bundle, --types), and is its list action's too
-RUN_OPTIONS = frozenset({"help", "limit", "max_gb", "jobs", "update", "dry_run", "json", "again", "library", "rules", "list"})
+RUN_OPTIONS = frozenset({"help", "limit", "max_gb", "jobs", "update", "dry_run", "json", "again", "library", "rules", "list",
+                         "from_folders"})
 LIST_FILE = ("where to write it (default: {name} in the current folder); - writes it to standard output, as over ssh to "
              "the server computer")
 
@@ -518,6 +527,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--update", action="store_true", help="also fetch the files "
                    f"{_listed(shop.label for shop in SHOPS.values() if shop.update)} have replaced")
     p.add_argument("--limit", type=count, help="at most this many titles from each shop: to start small")
+    _from(p)
     _result(p)
     _both(p)
 

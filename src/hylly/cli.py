@@ -995,6 +995,7 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
         _no_choosers(args)
     out = _list_out(args, shop.id) if listing else None  # checked before the shop is asked
     kinds = _kinds(getattr(args, "kind", None))  # before the shop is asked anything
+    sources = _seed_folders(getattr(args, "from_folders", None), root)  # --from: and these
     manifest = dl.Manifest(root, shop.id)
     update = bool(getattr(args, "update", False))  # a shop without --update has no way to say when a file changed
     ended = None
@@ -1128,6 +1129,11 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
         try:
             if args.dry_run:
                 _list_some([f"  {'(newer) ' if replace else ''}{path}" for _, _, path, replace in sel.pending])
+                if sources and sel.pending:
+                    _seed_from(sources, [shopping.make_job(shop.id, t, f, path, replace)
+                                         for t, f, path, replace in sel.pending], root, manifest, dry=True)
+            if sources and not sel.pending:
+                _note("Nothing to download, so your folders weren't looked in (--from).")
             for line in beside + left:  # part of what the run did, a dry run's too: with its result
                 print(line)
             if not summary:  # every shop's partial files counted, those no download goes on from named; Humble's
@@ -1138,7 +1144,6 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
             if given is not None:  # after the files listed, so that none reads as one of these
                 _list_notes(shop, given, sel, alone, problems, state, args.dry_run, moved)
             if sel.pending and not args.dry_run:
-                _check_space(root, size)
                 jobs, chosen = [], {}  # each job's title and file, by the job's id: one named by its link changes place
                 for t, f, path, replace in sel.pending:
                     job = shopping.make_job(shop.id, t, f, path, replace)
@@ -1146,6 +1151,8 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
                     chosen[id(job)] = (t, f)
                     for behind, other in zip(job.fallbacks, getattr(f, "fallbacks", ())):  # the formats behind it (Humble's)
                         chosen[id(behind)] = (t, other)
+                # --from: those your folders have copied in first, each then taken as it is: no room asked for twice
+                _check_space(root, max(0, size - (_seed_from(sources, jobs, root, manifest, dry=False) if sources else 0)))
                 fetched = {job.path for job in jobs}  # a format behind a chosen file that a list ticked comes as a job of
                 for job in jobs:  # its own: never also as that file's fallback, to the same place in the same run
                     job.fallbacks = [behind for behind in job.fallbacks if behind.path not in fetched]
@@ -1353,6 +1360,50 @@ def cmd_itchio(args) -> Ended | None:
     print(f"\n{text}\nSaved: {state / itchio_survey.SURVEY}\n       {listing} (every item but the software and the programs, to sort)")
 
 
+def _seed_folders(given, root) -> list:
+    """The folders a seed looks in (hylly humble seed FOLDER, a download's --from FOLDER), checked before anything is
+    asked or read, as hylly add checks its source: each a folder it can list, and none overlapping the library, whose
+    files would be taken for copies of themselves. None given: none."""
+    found = []
+    for folder in given or []:
+        source = paths.Path(folder)
+        here, there = source.resolve(), root.resolve()
+        if here.is_relative_to(there) or there.is_relative_to(here):
+            raise Exit(USAGE, f"{source} and the library {root} overlap: give a folder outside the library, which doesn't "
+                              "hold it either.")
+        try:
+            with os.scandir(source):
+                pass
+        except OSError as e:
+            raise Exit(LOCAL, f"Can't read {source}: {e.strerror or e}. Is the disk there, and is the path right? It "
+                              "should be a folder on the computer this runs on (the server computer, where you have one; "
+                              "hylly --here runs it on the one you type it on). Nothing was asked or copied.") from None
+        found.append(source)
+    return found
+
+
+def _seed_from(sources: list, jobs: list, root, manifest, dry: bool) -> int:
+    """--from: the files still to download that your folders have already, by the size and MD5 the shop lists, copied
+    into their places first (download.seed), for the download to take as they are, recorded as checked by the shop's
+    MD5 (Downloader.already_there); a dry run's only said. A file the shop lists no MD5 for is downloaded, whatever the
+    folders have; one that couldn't be copied is downloaded too. The bytes copied in (or that would be), for the room
+    the download still needs."""
+    from . import download as dl
+
+    report = dl.seed(sources, jobs, root, manifest, dry_run=dry)
+    copied = sum(f.stat().st_size for f, _ in report["copied"])  # as found: a shop's listed size may be off (itch.io's)
+    other, failed, unsure = len(report["other_version"]), report["failed"], sum(not job.md5 for job in jobs)
+    _report(copied_in={"files": len(report["copied"]), "bytes": copied, "other_version": other,
+                       "failed": [{"path": str(f), "error": str(why)} for f, why in failed],
+                       "without_md5": unsure, "passed_over": report["passed"]})
+    print(f"From your folders: {many(len(report['copied']), 'file')} ({size_words(copied)}) "
+          + ("would be copied in" if dry else "copied in") + ", the shop's own by its MD5, instead of downloaded."
+          + (f" Same name but another version, left where it is: {other}." if other else "")
+          + (f" Couldn't be copied, so downloaded instead: {many(len(failed), 'file')}." if failed else "")
+          + (f" Listed without an MD5, so downloaded whatever your folders have: {many(unsure, 'file')}." if unsure else ""))
+    return copied
+
+
 def cmd_seed(args) -> Ended:
     """hylly humble seed: copies in the files of Humble's titles you have already, offline, from the latest snapshot of
     your orders: every file a download takes, at the place the shops' core gives it (shopping.select, by the plan:
@@ -1374,7 +1425,7 @@ def cmd_seed(args) -> Ended:
     jobs = [shopping.make_job("humble", t, f, path) for t, f, path, _ in sel.every]  # no download takes the others, nor a seed
     if not args.folders:
         raise Exit(USAGE, "Which folders? hylly humble seed FOLDER ... (they are only read).")
-    report = dl.seed([paths.Path(s) for s in args.folders], jobs, root, manifest, dry_run=args.dry_run)
+    report = dl.seed(_seed_folders(args.folders, root), jobs, root, manifest, dry_run=args.dry_run)  # the snapshot's lack first
     _report(dry_run=bool(args.dry_run), copied=len(report["copied"]), copied_bytes=sum(f.stat().st_size for f, _ in report["copied"]),
             already=len(report["already"]), other_version=[str(f) for f, _ in report["other_version"]],
             not_chosen=len(report["unknown"]), failed=[{"path": str(f), "error": str(error)} for f, error in report["failed"]],
@@ -3745,6 +3796,7 @@ def cmd_download_all(args) -> None:
             _note(f"\n== {it.label} ==")
             flags = (["--dry-run"] if args.dry_run else []) + (["--update"] if args.update and it.update else [])
             flags += ["--limit", str(args.limit)] if args.limit is not None else []
+            flags += [x for folder in args.from_folders or [] for x in ("--from", folder)]
             flags += [str(mine)] if mine else []
             try:
                 main(["--here", shop, "download", *flags, *(["--library", args.library] if args.library else []),  # where this runs

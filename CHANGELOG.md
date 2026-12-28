@@ -17,6 +17,13 @@ What changed in each version of Hylly, the newest first. How each part works is 
   of its books was asked about as an item of extras only (*Is it a title?*), so none came by itself. Where
   Humble names a title only by its file's name run together, such as *thelongdust*, the library page shows
   the book's own title, *The Long Dust*.
+- Downloads take in the files you have already: `--from FOLDER`, for one shop or for `hylly download`, copies
+  each file still to download that the folder has into its place instead, found by the MD5 the shop lists,
+  whatever its name or folder there. So a library another program downloaded isn't downloaded again.
+  StoryBundle lists no MD5, so its books still come from the shop. A file itch.io or DriveThruRPG lists with
+  a size other than its own was downloaded again though its MD5 matched; it's taken as it is now, as a
+  download takes it. `hylly humble seed` refuses a folder that overlaps the library, and passes over a folder
+  it isn't allowed to read instead of stopping there.
 
 ## 0.2.0 (2026-12-09)
 
