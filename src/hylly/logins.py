@@ -21,7 +21,8 @@ from .paths import windows_tool
 from .sites import KEYS, SITES  # noqa: F401  (the names: sites.py, for those who may not import this)
 from .storage import atomic_write
 
-MIN_LENGTH = {**{site: 16 for site in KEYS}, "itchio-bundles": 20}  # keys, and itch.io's cookie, are shorter than others
+MIN_LENGTH = {**{site: 16 for site in KEYS}, "itchio-bundles": 20,  # keys, and itch.io's cookie, are shorter than others,
+              "manning": 24}  # and Manning's JSESSIONID, a Java session's id: 32 characters as a rule
 
 
 class AuthError(Exception):

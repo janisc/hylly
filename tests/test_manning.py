@@ -36,6 +36,18 @@ def checked(answer) -> int:
             assert request.headers["user-agent"].startswith("hylly/")
 
 
+def test_a_java_session_s_id_is_long_enough_for_a_manning_login():
+    """Manning's JSESSIONID is a Java session's id, 32 characters as a rule: far shorter than the 60 other shops'
+    cookies are held to, so it's taken, with name= and a ; pasted around it too; random clipboard text still isn't."""
+    from hylly import logins
+
+    assert logins.usable("0123456789ABCDEF0123456789ABCDEF", "manning") == "0123456789ABCDEF0123456789ABCDEF"
+    assert logins.usable("JSESSIONID=0123456789ABCDEF0123456789ABCDEF;", "manning") == "0123456789ABCDEF0123456789ABCDEF"
+    for text in ("hello there", "0123456789ab", "two words 0123456789ABCDEF0123456789"):
+        with pytest.raises(AuthError):
+            logins.usable(text, "manning")
+
+
 def test_the_login_s_check_counts_the_books_of_the_dashboard_s_list():
     assert checked(lambda request: httpx.Response(200, text=LISTING)) == 2
     assert checked(lambda request: httpx.Response(200, text="<div>No products yet</div>")) == 0
