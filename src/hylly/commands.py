@@ -490,7 +490,8 @@ def build_parser() -> argparse.ArgumentParser:
                   by="publisher")
 
     p = add("manning", help="Manning: download the books in your dashboard, one format of each, into manning/ (resumable)")
-    shop_download(_actions(p, "manning")("download", help="every book not downloaded yet"), SHOPS["manning"])
+    shop_download(_actions(p, "manning")("download", help="each book in your dashboard not downloaded yet, in one format"),
+                  SHOPS["manning"])
 
     p = add("itchio", help="itch.io: survey counts what your library and bundles hold, by kind, and the space it would take; "
                            "claim claims the bundles' items you want; download fetches the books, comics and tabletop games")

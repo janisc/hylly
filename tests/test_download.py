@@ -3036,7 +3036,7 @@ def test_hylly_list_s_dry_run_says_how_many_rows_it_would_write_and_writes_none(
     monkeypatch.chdir(tmp_path)
     cli.main(["list", "--dry-run", "--library", str(tmp_path / "library")])
     said = capsys.readouterr().err
-    assert "It would write " in said and " rows of 4 shops to hylly-list.csv." in said and "Wrote" not in said
+    assert "It would write " in said and f" rows of {len(shops.SHOPS)} shops to hylly-list.csv." in said and "Wrote" not in said
     assert not (tmp_path / "hylly-list.csv").exists() and not list(tmp_path.glob("*.csv"))
 
 
