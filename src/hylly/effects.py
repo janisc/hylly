@@ -60,6 +60,7 @@ EFFECTS = {
     "humble seed": _e(writes=["library", "records"], job="humble", dry_run=OFF),
     "storybundle download": _e(online=_at("storybundle"), writes=["library", "records"], job="storybundle", dry_run=SITE),
     "drivethrurpg download": _e(online=_at("drivethrurpg"), writes=["library", "records"], job="drivethrurpg", dry_run=SITE),
+    "manning download": _e(online=_at("manning"), writes=["library", "records"], job="manning", dry_run=SITE),
     "itchio survey": _e(online=_at("itchio"), writes=["records"], job="itchio", dry_run=OFF),
     "itchio claim": _e(online=_at("itchio"), writes=["records"], job="itchio", account=True, person=YES, dry_run=SITE),
     "itchio download": _e(online=_at("itchio"), writes=["library", "records"], job="itchio", dry_run=SITE),

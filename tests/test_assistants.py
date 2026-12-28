@@ -365,7 +365,7 @@ def shops_ending(monkeypatch, **ends):
     """Each shop's cmd raising what it's given here; a shop not named has no login."""
     from hylly.logins import SITES
 
-    for shop in ("humble", "storybundle", "drivethrurpg", "itchio"):
+    for shop in ("humble", "storybundle", "drivethrurpg", "itchio", "manning"):
         monkeypatch.delenv(SITES[shop][2], raising=False)
     for shop, what in ends.items():
         def does(args, what=what):
@@ -834,6 +834,9 @@ class Shop:
     def check(self):  # Humble's login: you're signed in
         pass
 
+    def listing(self):  # Manning's dashboard: nothing in it
+        return ""
+
     def order_keys(self):  # Humble's
         return []
 
@@ -841,14 +844,16 @@ class Shop:
         return {}, []
 
 
-@pytest.mark.parametrize("shop", ["humble", "storybundle", "drivethrurpg", "itchio"])
+@pytest.mark.parametrize("shop", ["humble", "storybundle", "drivethrurpg", "itchio", "manning"])
 def test_a_dry_run_at_a_shop_leaves_no_snapshot(tmp_path, monkeypatch, capsys, shop):
-    from hylly import drivethrurpg, humble, itchio, shopping, snapshot, storybundle
+    from hylly import drivethrurpg, humble, itchio, manning, shopping, snapshot, storybundle
 
     module, name = {"humble": (humble, "HumbleClient"), "storybundle": (storybundle, "StoryBundle"),
-                    "drivethrurpg": (drivethrurpg, "DriveThruRPG"), "itchio": (itchio, "Itch")}[shop]
+                    "drivethrurpg": (drivethrurpg, "DriveThruRPG"), "itchio": (itchio, "Itch"),
+                    "manning": (manning, "Manning")}[shop]
     monkeypatch.setenv({"humble": "HYLLY_HUMBLE_SESSION", "storybundle": "HYLLY_STORYBUNDLE_SESSION",
-                        "drivethrurpg": "HYLLY_DRIVETHRURPG_KEY", "itchio": "HYLLY_ITCHIO_KEY"}[shop], COOKIE)
+                        "drivethrurpg": "HYLLY_DRIVETHRURPG_KEY", "itchio": "HYLLY_ITCHIO_KEY",
+                        "manning": "HYLLY_MANNING_SESSION"}[shop], COOKIE)
     monkeypatch.setattr(module, name, Shop)
     monkeypatch.setattr(itchio, "library", lambda itch, state, **kw: [])  # keep=False: a dry run adds no answers
     monkeypatch.setattr(shopping, "snapshot", lambda *a: pytest.fail("a dry run leaves no snapshot"))  # the core's,
@@ -858,7 +863,7 @@ def test_a_dry_run_at_a_shop_leaves_no_snapshot(tmp_path, monkeypatch, capsys, s
 
 
 @pytest.mark.parametrize("words", [["storybundle", "download"], ["drivethrurpg", "download"], ["itchio", "download"],
-                                   ["itchio", "claim"], ["humble", "download"]])
+                                   ["itchio", "claim"], ["humble", "download"], ["manning", "download"]])
 def test_a_dry_run_that_asks_a_shop_waits_its_turn(words, tmp_path, monkeypatch, capsys):
     """Two at once would ask a shop's site twice as fast, a sure way to get blocked: a dry run that reads it is refused
     while a run of that shop goes, here or on another computer working on the library, and takes no lock of its own."""
@@ -2555,8 +2560,8 @@ def made_up(tmp_path_factory, made_demo):
         with contextlib.suppress(SystemExit):  # the backup is made, whole or partly so: either is a backup to check
             cli.main(["backup", str(base / "disk"), "--library", str(root), "--yes"])
         assert backup_made(base / "disk")
-        for site in ("humble", "storybundle", "drivethrurpg", "itchio", "itchio-bundles"):
-            logins.save_session(COOKIE if site in ("humble", "storybundle", "itchio-bundles") else "k" * 40, site)
+        for site in ("humble", "storybundle", "drivethrurpg", "itchio", "itchio-bundles", "manning"):
+            logins.save_session(COOKIE if site in ("humble", "storybundle", "itchio-bundles", "manning") else "k" * 40, site)
     finally:
         db.close_all()
         for k, v in was.items():
@@ -2608,7 +2613,7 @@ def test_a_dry_run_changes_nothing(name, library, made_up, tmp_path, monkeypatch
     if name.startswith("server autostart"):  # what only the usual settings folder may do: tried with nothing beneath it
         request.getfixturevalue("usual_folder")
 
-    from hylly import db, drivethrurpg, humble, instance, itchio, itchio_survey, storybundle
+    from hylly import db, drivethrurpg, humble, instance, itchio, itchio_survey, manning, storybundle
 
     def nowhere(self, request):
         raise httpx.ConnectError("no network for a dry run's test")
@@ -2616,7 +2621,7 @@ def test_a_dry_run_changes_nothing(name, library, made_up, tmp_path, monkeypatch
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", nowhere)  # what isn't a shop below asks nothing at all
     monkeypatch.setattr("time.sleep", lambda seconds: None)
     for module, name_of in ((humble, "HumbleClient"), (storybundle, "StoryBundle"), (drivethrurpg, "DriveThruRPG"),
-                            (itchio, "Itch"), (itchio_survey, "Web")):
+                            (itchio, "Itch"), (itchio_survey, "Web"), (manning, "Manning")):
         monkeypatch.setattr(module, name_of, AShop)
     monkeypatch.setattr(itchio, "library", lambda itch, state, **kw: [])
     monkeypatch.setattr(cli, "read_clipboard", lambda: COOKIE)

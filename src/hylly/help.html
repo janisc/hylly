@@ -116,6 +116,7 @@ table.opts td:first-child { color: var(--ink); }
 <li><a href="#decide">What the rules leave to you</a></li>
 <li><a href="#storybundle">StoryBundle</a></li>
 <li><a href="#drivethrurpg">DriveThruRPG</a></li>
+<li><a href="#manning">Manning</a></li>
 <li><a href="#itchio">itch.io</a></li>
 <li><a href="#own-folders">Your own folders</a></li>
 <li><a href="#inbox">The Inbox</a> (books that pass through)</li>
@@ -500,11 +501,12 @@ hylly doctor</pre>
 hylly drivethrurpg download       # or one shop: DriveThruRPG,
 hylly humble download             # Humble Bundle,
 hylly storybundle download        # StoryBundle,
+hylly manning download            # Manning,
 hylly itchio download             # itch.io (claim its bundles' items first: see itch.io)
 hylly catalog --lookup            # adds the new books to this page</pre>
 <ul>
 <li><b>Preview first:</b> <code>hylly download --dry-run</code> lists what each shop would download, reading each shop's site as its download would, and downloads nothing and saves nothing. Every shop's dry run is the same, Humble's too: <code>hylly humble download --dry-run</code>.</li>
-<li><b>Files you have already,</b> as another program downloaded them into folders of its own: add <code>--from FOLDER</code>, for one shop or for <code>hylly download</code>, and again for more folders. Before anything is downloaded, each file still to download that the folder has is copied into its place instead, and checked as it's copied; the rest are downloaded as ever. A file is found by the MD5 the shop lists, whatever its name or folder there, so only Humble's, DriveThruRPG's and itch.io's are: StoryBundle lists none, and its books still come from the shop. Only the files that could be one are read: of a size Humble lists, or of the extension of a file to download at the others. The folder is only read, so it stays as it was until you delete it; it can't be inside the library or hold it, and it is a folder on the computer the download runs on (the server computer, where you have one). A dry run says how many files it would copy in. <code>hylly humble seed FOLDER</code> does the same for Humble alone, offline.</li>
+<li><b>Files you have already,</b> as another program downloaded them into folders of its own: add <code>--from FOLDER</code>, for one shop or for <code>hylly download</code>, and again for more folders. Before anything is downloaded, each file still to download that the folder has is copied into its place instead, and checked as it's copied; the rest are downloaded as ever. A file is found by the MD5 the shop lists, whatever its name or folder there, so only Humble's, DriveThruRPG's and itch.io's are: StoryBundle and Manning list none, and their books still come from the shop. Only the files that could be one are read: of a size Humble lists, or of the extension of a file to download at the others. The folder is only read, so it stays as it was until you delete it; it can't be inside the library or hold it, and it is a folder on the computer the download runs on (the server computer, where you have one). A dry run says how many files it would copy in. <code>hylly humble seed FOLDER</code> does the same for Humble alone, offline.</li>
 <li><b>One at a time for each shop:</b> while a shop's download runs on this computer, a second one for the same shop is refused and says where the first runs. Two at once would ask the shop twice as fast and fetch the same files twice. Different shops can run side by side, and so can a lookup. One that has hung is ended with <code>hylly jobs stop SHOP</code>, for example <code>hylly jobs stop humble</code>; the files it had finished are kept.</li>
 <li><b>When a shop says no:</b> a shop that asks to wait (HTTP 429 with a <i>Retry-After</i>) gets its wait, up to 15 minutes, and every download waits with it, not just the one that was told. A shop that turns five files in a row away (HTTP 401 or 403 even with a fresh link, 429 after its waits; at StoryBundle a 422 for a book's link too) is blocking the run, so the run stops and says so instead of going through the rest of the list at full speed; what was downloaded is kept, and the next run goes on from there. A refused file among good ones is just a failure, listed with the others. The same goes for a shop that doesn't answer at all, or answers only with an error of its own (HTTP 500 and the like), each time asked again first, for three files in a row: it's down, so the run stops, and the next run goes on from there.</li>
 <li><b>A full disk stops the run</b> at once, with exit code 6, instead of failing every file left one after another: nothing is a failure, and the run says how much room the files not downloaded yet need. Make room and run it again; a file cut short goes on from where it stopped. Every run, a dry run too, also names the partial files (<code>.part</code>) no download goes on from, such as one beside a file that came another way: nothing deletes them, so delete them yourself to get the room back.</li>
@@ -617,6 +619,30 @@ hylly catalog                 # shows them in the library page</pre>
 <li><b>Newer versions:</b> when a publisher puts one up, the next run says how many files changed. <code>--update</code> fetches them, and the old versions go to <code>superseded\</code>. A file keeps its folder and name.</li>
 <li><b>Only part of the library:</b> <code>--title</code>, <code>--publisher</code>, <code>--kind</code> and <code>--limit</code> (a number of titles).</li>
 <li><b>If it stops working:</b> DriveThruRPG doesn't document this interface (its own Library app uses it), so a change on their side can break the command until it is updated. A product the listing gives in a shape Hylly can't read is named and left out of that run's downloads; what the library page had of it stays there. Failed files are listed in <code>state\drivethrurpg\failures.csv</code>.</li>
+</ul>
+</section>
+
+<section id="manning">
+<a class="up" href="#contents">↑ Contents</a>
+<h2>Manning</h2>
+<p>The books in your Manning dashboard are downloaded into <code>{{library}}\manning\&lt;who wrote it&gt;\&lt;title&gt;\</code>: those bought on manning.com, those of a Humble bundle once you have redeemed its Manning codes there, and the free e-books of manning.com's <i>free e-books</i> page, each of which comes into your dashboard once you have asked for it there. Hylly never asks for one, nor redeems a code.</p>
+<p><b>Once:</b> Manning has no keys, so Hylly uses your browser's login.</p>
+<ol>
+<li>Sign in on manning.com and open your dashboard.</li>
+<li>Copy the value of the <code>JSESSIONID</code> cookie of www.manning.com (where each browser keeps it: <a href="#not-logged-in">a shop's login again</a>), and run <code>hylly login manning --clipboard</code>. It says how many books your dashboard lists.</li>
+</ol>
+<p>That cookie is Manning's own session in your browser: logging out of manning.com there ends it, so close the tab instead. Manning may also end it after a while; a run then stops and asks for a fresh one, as with every shop.</p>
+<p><b>Then, whenever you like:</b></p>
+<pre>hylly manning download --dry-run  # what would be downloaded
+hylly manning download            # downloads it; Ctrl+C stops, running it again continues
+hylly manning download --update   # also the new versions of early-access (MEAP) books
+hylly catalog                     # shows them in the library page</pre>
+<ul>
+<li><b>One format of each book:</b> Manning offers most books as PDF, EPUB and a Kindle file. Hylly takes one: the first format of your list under <code>[download]</code> for its kind that Manning offers, so for a programming book, read on an e-reader, the EPUB, else the PDF. A Kindle file is never taken, as the same book's EPUB or PDF is there. Each file is named by its title. Its source is <i>Manning</i>, its publisher Manning Publications, and its kind a tech book unless its words say otherwise, as at every shop.</li>
+<li><b>Checked:</b> Manning lists no checksum, so each file is checked against the MD5 its file server gives for it.</li>
+<li><b>Early access:</b> a book still being written (MEAP) gets new versions. The next run says how many files changed, and <code>--update</code> fetches them, the old versions going to <code>superseded\</code>; so does a book's finished version after its early access.</li>
+<li><b>Only part of the library:</b> <code>--title</code>, <code>--kind</code> and <code>--limit</code> (a number of titles).</li>
+<li><b>If it stops working:</b> Manning has no public interface: Hylly reads your dashboard's list as the dashboard's own page does, so a change on their side can break the command until it is updated. Video courses and liveProjects aren't downloaded. Failed files are listed in <code>state\manning\failures.csv</code>.</li>
 </ul>
 </section>
 
@@ -783,7 +809,7 @@ hylly tag list Knitting                                 # the titles with one ta
 <p>The catalog sorts every title into a kind (book, tech book, comic, manual, RPG book), and the e-reader feed's rules decide what an e-reader gets. Where either is wrong for a book, say so yourself:</p>
 <ul>
 <li><b>In the library page</b> (where you can edit tags): a book's details have <i>Kind</i> and <i>E-reader feed</i> lists. <i>Automatic</i> shows what the catalog and the rules decide; choose a kind, or <i>Always listed</i> or <i>Never listed</i>, to overrule them. For many books at once, use <i>Edit all…</i> or <i>Edit these…</i> and choose <i>Change: the kind</i> or <i>the e-reader feed</i>.</li>
-<li><b>Always listed</b> puts a book in the e-reader feed even when the rules leave it out, for example a PDF or a comic: any file of the e-reader's formats will do, the first it has, whatever its size (<code>formats</code> under <code>[ereader_feed]</code> if you gave it some, then <code>ereader</code> under <code>[download]</code>: EPUB, AZW3, MOBI, AZW, PRC, FB2, PDF, DjVu, CBZ, CBR, CB7, TXT). So the e-reader's list decides what such a title is offered, and it can be a format your e-reader doesn't open (a CBR, for one): take that format off the list, or put the ones it reads first. A PDF counts only if it came from Humble, StoryBundle or DriveThruRPG: an e-reader has no sandbox, KOReader's MuPDF is older than the one with the fix for a crafted PDF, and on itch.io anyone can upload. <code>pdf_from</code> under <code>[ereader_feed]</code> names the sources, your own folders by name, and <code>["any"]</code> takes them from everywhere.</li>
+<li><b>Always listed</b> puts a book in the e-reader feed even when the rules leave it out, for example a PDF or a comic: any file of the e-reader's formats will do, the first it has, whatever its size (<code>formats</code> under <code>[ereader_feed]</code> if you gave it some, then <code>ereader</code> under <code>[download]</code>: EPUB, AZW3, MOBI, AZW, PRC, FB2, PDF, DjVu, CBZ, CBR, CB7, TXT). So the e-reader's list decides what such a title is offered, and it can be a format your e-reader doesn't open (a CBR, for one): take that format off the list, or put the ones it reads first. A PDF counts only if it came from Humble, StoryBundle, DriveThruRPG or Manning: an e-reader has no sandbox, KOReader's MuPDF is older than the one with the fix for a crafted PDF, and on itch.io anyone can upload. <code>pdf_from</code> under <code>[ereader_feed]</code> names the sources, your own folders by name, and <code>["any"]</code> takes them from everywhere.</li>
 <li>Undo and <i>Recent changes</i> work as for tags, and put back exactly what each book had.</li>
 <li><b>The kind you choose steers the downloads too,</b> at every shop: a title not downloaded yet is downloaded as that kind, in the format its kind's list keeps (Humble's) and read where that kind is read, and <code>--kind</code> takes it by it. A title is found by its id in the catalog (<code>h:</code>, <code>s:</code>, <code>d:</code> or <code>i:</code> and its shop's id for it; for a title in several places, the copy that leads). One downloaded already keeps the files it has, so nothing comes again; <code>hylly set format</code> moves a Humble title to another format. Where a title is best read follows your kind at the next <code>hylly catalog</code>.</li>
 </ul>

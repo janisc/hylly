@@ -164,6 +164,7 @@ EXAMPLES: dict[str, tuple[str, ...]] = {  # a command's own --help ends with the
     "humble seed": ("hylly humble seed D:/old-books --dry-run",),
     "storybundle": ("hylly storybundle download --dry-run    # only list what would come",),
     "drivethrurpg": ("hylly drivethrurpg download --dry-run   # only list what would come",),
+    "manning": ("hylly manning download --dry-run    # only list what would come",),
     "itchio": ("hylly itchio survey                  # what your library and bundles hold",
                "hylly itchio claim --dry-run         # only count what would be claimed",
                "hylly itchio download --types book,comic"),
@@ -487,6 +488,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("drivethrurpg", help="DriveThruRPG: download every file in your library into drivethrurpg/ (resumable)")
     shop_download(_actions(p, "drivethrurpg")("download", help="every file not downloaded yet"), SHOPS["drivethrurpg"],
                   by="publisher")
+
+    p = add("manning", help="Manning: download the books in your dashboard, one format of each, into manning/ (resumable)")
+    shop_download(_actions(p, "manning")("download", help="every book not downloaded yet"), SHOPS["manning"])
 
     p = add("itchio", help="itch.io: survey counts what your library and bundles hold, by kind, and the space it would take; "
                            "claim claims the bundles' items you want; download fetches the books, comics and tabletop games")

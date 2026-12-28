@@ -22,10 +22,12 @@ import shutil
 from hylly import cli, copies, exits, humble, itchio, paths, plan, settings, shopping, shops, words
 from hylly import download as dl
 from hylly import drivethrurpg as dtm
+from hylly import manning as mnm
 from hylly import storybundle as sbm
 
 from helpers import BODIES, DRIVETHRURPG_KEY, DriveThruRPGAPI, FakeCDN, FakeItch, Gone, ITCHIO_KEY, ITCH_FILES
-from helpers import LAST_MODIFIED, ORDERS, STARTS, HumbleSite, StoryBundleSite, blob, make_job, order, struct, sub
+from helpers import LAST_MODIFIED, MANNING_COOKIE, ORDERS, STARTS, HumbleSite, ManningSite, StoryBundleSite, blob, make_job
+from helpers import order, struct, sub
 
 
 MIB = 1024 * 1024
@@ -2088,7 +2090,17 @@ def itchio_shop(monkeypatch, answer) -> httpx.MockTransport:
     return transport
 
 
-STAND_INS = {"humble": humble_shop, "storybundle": storybundle_shop, "drivethrurpg": drivethrurpg_shop, "itchio": itchio_shop}
+def manning_shop(monkeypatch, answer) -> httpx.MockTransport:
+    site = ManningSite()
+    transport = httpx.MockTransport(lambda request: answer(request) if request.url.host.endswith("amazonaws.com") else site.handler(request))
+    real = mnm.Manning
+    monkeypatch.setattr(mnm, "Manning", lambda session: real(session, transport=transport, delay=0))
+    monkeypatch.setenv("HYLLY_MANNING_SESSION", MANNING_COOKIE)
+    return transport
+
+
+STAND_INS = {"humble": humble_shop, "storybundle": storybundle_shop, "drivethrurpg": drivethrurpg_shop, "itchio": itchio_shop,
+             "manning": manning_shop}
 
 
 def test_every_shop_has_a_stand_in_here():
@@ -2115,6 +2127,7 @@ def humble_answers(monkeypatch):
 GOOD_ANSWERS = {  # what each shop's file host answers when all is well: each fake's own files, Humble's made to match
     "humble": humble_answers, "storybundle": lambda monkeypatch: StoryBundleSite().handler,
     "drivethrurpg": lambda monkeypatch: DriveThruRPGAPI().handler, "itchio": lambda monkeypatch: FakeItch().handler,
+    "manning": lambda monkeypatch: ManningSite().handler,
 }
 
 
@@ -2132,6 +2145,8 @@ EVERY_SHOP_S_FILES = {  # what a first run to an empty library brings from each 
     # both bundles, once
     "drivethrurpg": ["Crew Sheet.pdf", "Referee Rulebook.pdf", "Referee Screen.pdf"],
     "itchio": ["guide.epub", "guide.pdf", "hexcrawl.pdf", "issue1.cbz", "maps.zip", "rules.pdf"],
+    "manning": ["Exploring Lanterns.pdf", "Lantern Wolf in Action.epub", "Moonwake Patterns.epub"],  # one format of each, the
+    # e-reader's for a tech book; the Kindle file alone none, the video course none
 }
 
 
@@ -2202,7 +2217,7 @@ def test_every_shop_s_download_from_a_folder_copies_in_the_files_it_has_and_fetc
     (old / "notes.txt").write_text("not a shop's file")
     there = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
     listed = {path for path, e in before.items() if e["md5_source"] == "shop"}  # the shop listed their MD5s
-    assert listed or shop == "storybundle"
+    assert listed or shop in ("storybundle", "manning")  # the two that list no MD5
 
     fetched.clear()
     said = run("--library", str(library), "--from", str(old), "--dry-run")

@@ -74,7 +74,7 @@ def test_the_default_settings_are_as_reviewed():
 
     windows = r"C:\Program Files\7-Zip\7z.exe"
     feed = {"kinds": ["book", "tech"], "formats": [], "max_mb": 63, "skip_tablet": True,  # []: the e-reader's that flow
-            "pdf_from": ["humble", "storybundle", "drivethrurpg"]}
+            "pdf_from": ["humble", "storybundle", "drivethrurpg", "manning"]}
     reviewed = {
         "download": {"ereader": ["epub", "azw3", "mobi", "azw", "prc", "fb2", "pdf", "djvu", "cbz", "cbr", "cb7", "txt"],
                      "tablet": ["cbz", "cbr", "cb7", "largest", "pdf", "epub"],

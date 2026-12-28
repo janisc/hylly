@@ -20,7 +20,7 @@
 #                    reader's cache, the shops' logins; by its full path
 #   HYLLY_SETTINGS   this file alone, somewhere else
 #   HYLLY_RULES      your rules folder or file
-#   HYLLY_HUMBLE_SESSION, HYLLY_STORYBUNDLE_SESSION, HYLLY_ITCHIO_SESSION   a shop's cookie, instead of hylly login
+#   HYLLY_HUMBLE_SESSION, HYLLY_STORYBUNDLE_SESSION, HYLLY_ITCHIO_SESSION, HYLLY_MANNING_SESSION   a shop's cookie, instead of hylly login
 #   HYLLY_DRIVETHRURPG_KEY, HYLLY_ITCHIO_KEY, HYLLY_METRON_TOKEN, HYLLY_COMICVINE_KEY, HYLLY_GOOGLEBOOKS_KEY   a key, likewise.
 #                    These are for the commands that download and look up details, not for the place the server is
 #                    started from: the server needs none of them and takes them out of its environment as it starts, so
@@ -125,7 +125,7 @@ skip_tablet = true                   # leave out titles Hylly suggests reading o
 # [download], that it has, of any size: so the e-reader's list decides, a PDF, a comic file or plain text among them.
 # PDFs are offered only from these sources, by their folders' names: an e-reader has no sandbox, and KOReader's MuPDF is
 # older than the one with the fix for a crafted PDF. "any": from everywhere.
-pdf_from = ["humble", "storybundle", "drivethrurpg"]
+pdf_from = ["humble", "storybundle", "drivethrurpg", "manning"]
 
 # The format a title is kept in, best first: the first on its kind's list that is offered, and of it the largest file.
 # A kind's own list, else its device's: tablet for a kind read on a tablet (comics and RPG books, as they come: device
@@ -258,7 +258,7 @@ into = {}            # which folder of yours each kind's books go to, such as { 
 lookup = true        # false: its books aren't looked up online
 
 # Your own folders. Every folder at the top of the library that isn't a shop's (humble, storybundle, drivethrurpg,
-# itchio) or Hylly's own (catalog, state, curation, superseded, or a name starting with _) is read as it is: its name
+# itchio, manning) or Hylly's own (catalog, state, curation, superseded, or a name starting with _) is read as it is: its name
 # is its source, its first subfolder a collection; comics\ holds comics and manuals\ manuals. A section per folder
 # says more; every key is optional:
 # [folders.ebooks]

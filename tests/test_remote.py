@@ -194,7 +194,7 @@ def test_a_job_from_elsewhere_keeps_its_result_and_what_it_says_on_the_way_apart
 
 
 LONG_JOBS = [["catalog"], ["download", "-n"], ["humble", "download"], ["storybundle", "download"], ["drivethrurpg", "download"],
-             ["itchio", "download"], ["add", "ebooks"], ["lookup"]]
+             ["itchio", "download"], ["manning", "download"], ["add", "ebooks"], ["lookup"]]
 
 
 @pytest.mark.parametrize("words", LONG_JOBS)
@@ -312,14 +312,15 @@ def test_the_server_keeps_another_computers_note_and_nothing_else(monkeypatch, t
 def test_every_shop_of_a_download_run_here_runs_here_too(on_another_computer, monkeypatch, tmp_path):
     """hylly download runs each shop's download as a command of its own: where the download runs, so do they."""
     ran = []
-    for name in ("cmd_humble_download", "cmd_storybundle", "cmd_drivethrurpg", "cmd_itchio"):
+    shop_commands = ("cmd_humble_download", "cmd_storybundle", "cmd_drivethrurpg", "cmd_itchio", "cmd_manning")
+    for name in shop_commands:
         monkeypatch.setattr(cli, name, lambda args, name=name: ran.append(name))
     (tmp_path / "login").write_text("x", encoding="utf-8")
     monkeypatch.setattr(cli, "session_path", lambda shop: tmp_path / "login")  # every shop has a login
     cli.main(["--here", "download", "--library", str(tmp_path)])
-    assert on_another_computer == [] and len(ran) == 4
+    assert on_another_computer == [] and len(ran) == len(shop_commands)
     cli.main(["--here", "download", "--dry-run", "--library", str(tmp_path)])  # a dry run too
-    assert on_another_computer == [] and len(ran) == 8
+    assert on_another_computer == [] and len(ran) == 2 * len(shop_commands)
 
 
 def test_the_stop_of_a_copy_or_a_backup_stays_where_they_run(monkeypatch, capsys):

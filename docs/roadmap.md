@@ -106,7 +106,7 @@ Where it starts: docs/playbooks.md (*First setup*), `doctor.py`.
 
 ## More shops, in Hylly's own code
 
-Hylly downloads from four shops. Another, a shop that lets you download your books as files, can be added in Hylly's
+Hylly downloads from five shops. Another, a shop that lets you download your books as files, can be added in Hylly's
 own code, on the shops' core: its row, a module, its tests, and its words, as docs/downloads.md's *Writing a shop*
 says, with a skill for an AI assistant (`.claude/skills/add-shop/SKILL.md`). Before any code: the shop's terms on
 automated access, read. Say in an issue which shop you'd like, and whether you can test it with an account of your

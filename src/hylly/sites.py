@@ -53,10 +53,10 @@ SITES = {  # site: (what its saved value is, file name in the logins folder, env
     "humble": ("ory_session_stoiccohens510ht9xek", "humble-session.txt", "HYLLY_HUMBLE_SESSION"),  # its sign-in (Ory)
     "storybundle": ("_storybundle31_session", "storybundle-session.txt", "HYLLY_STORYBUNDLE_SESSION"),
     "drivethrurpg": ("application key", "drivethrurpg-key.txt", "HYLLY_DRIVETHRURPG_KEY"),
+    "manning": ("JSESSIONID", "manning-session.txt", "HYLLY_MANNING_SESSION"),  # www.manning.com's session
     **{sid: (s.key, f"{sid}-{s.word}.txt", f"HYLLY_{sid.upper()}_{s.word.upper()}") for sid, s in LOOKUPS.items() if s.key},
     "itchio": ("API key", "itchio-key.txt", "HYLLY_ITCHIO_KEY"),
     "itchio-bundles": ("itchio", "itchio-session.txt", "HYLLY_ITCHIO_SESSION"),
-    "manning": ("JSESSIONID", "manning-session.txt", "HYLLY_MANNING_SESSION"),  # www.manning.com's session
 }
 KEYS = {"drivethrurpg", "itchio", *(sid for sid, s in LOOKUPS.items() if s.key)}  # a key or token from the site, not a browser cookie
 ENDED_THERE = {  # a shop's login: (what it is, how it ends at the site), for hylly login --forget: only the file goes

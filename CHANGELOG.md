@@ -20,10 +20,15 @@ What changed in each version of Hylly, the newest first. How each part works is 
 - Downloads take in the files you have already: `--from FOLDER`, for one shop or for `hylly download`, copies
   each file still to download that the folder has into its place instead, found by the MD5 the shop lists,
   whatever its name or folder there. So a library another program downloaded isn't downloaded again.
-  StoryBundle lists no MD5, so its books still come from the shop. A file itch.io or DriveThruRPG lists with
-  a size other than its own was downloaded again though its MD5 matched; it's taken as it is now, as a
-  download takes it. `hylly humble seed` refuses a folder that overlaps the library, and passes over a folder
+  StoryBundle and Manning list no MD5, so their books still come from the shop. A file itch.io or
+  DriveThruRPG lists with a size other than its own was downloaded again though its MD5 matched; it's taken
+  as it is now, as a download takes it. `hylly humble seed` refuses a folder that overlaps the library, and passes over a folder
   it isn't allowed to read instead of stopping there.
+- Manning, a new shop: `hylly manning download` downloads the books in your Manning dashboard, those bought
+  there or redeemed from a Humble bundle, and the free e-books you have asked for on manning.com, one format
+  of each (the first of your `[download]` list that Manning offers: the EPUB of a programming book, else the
+  PDF), each checked by the MD5 its file server gives. An early-access book's new version comes with
+  `--update`. Its login is your browser's session cookie: `hylly login manning`.
 
 ## 0.2.0 (2026-12-09)
 

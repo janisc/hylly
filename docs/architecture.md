@@ -83,7 +83,7 @@ it. The table below is made from `parts.py`, and a test keeps the two alike.
 | records | `snapshot`, `inventory`, `plan`, `curation`, `folders`, `manifest`, `library`, `removed` | core |
 | words | `commands`, `effects`, `helppage` | core, records |
 | catalog | `catalog`, `lookups` | core, books, logins, records, words |
-| shops | `humble`, `storybundle`, `drivethrurpg`, `itchio`, `itchio_survey`, `shopping`, `shoplist`, `shopsession`, `download`, `copies` | core, books, logins, records |
+| shops | `humble`, `storybundle`, `drivethrurpg`, `manning`, `itchio`, `itchio_survey`, `shopping`, `shoplist`, `shopsession`, `download`, `copies` | core, books, logins, records |
 | server | `daemon`, `serve`, `opds`, `dashboard`, `dbpage`, `people`, `reviews`, `reports`, `shelves`, `themes`, `updates`, `periodic` | core, books, records, words, copy |
 | copy | `hyllycopy`, `backup`, `dbcopy` | core |
 | front | `__main__`, `cli`, `doctor`, `demo` | everything |

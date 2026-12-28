@@ -1117,6 +1117,79 @@ class StoryBundleSite:
         return httpx.Response(404)
 
 
+# ---- Manning, made up: its dashboard's list as the real one is shaped (manning.py), and its files on "S3" -----------
+
+MANNING_COOKIE = "0123456789ABCDEF0123456789ABCDEF"  # a Java session's id, 32 characters
+MANNING_BOOKS = {  # product id: (title, who wrote it, early-access version or "", {format: file}); "VIDEO": a course
+    101: ("Lantern Wolf in Action", "Ann Writer and Cy Maker", "", {"EPUB": blob(3100, 3), "PDF": blob(5100, 5, "pdf"),
+                                                                    "KINDLE": blob(3000, 7)}),
+    102: ("Moonwake Patterns", "Eve Designer", "3", {"PDF": blob(4200, 9, "pdf"), "EPUB": blob(2200, 11)}),
+    103: ("Exploring Lanterns", "With chapters selected by Ann Writer", "", {"PDF": blob(2600, 13, "pdf")}),
+    104: ("Quiet Engineers", "Cy Maker", "", {"KINDLE": blob(1500, 15)}),  # a Kindle file alone: none taken
+    105: ("Lantern Wolf, the Video", "Ann Writer", "", "VIDEO"),
+}
+
+
+def manning_row(pid: int, title: str, wrote: str, version: str, formats) -> str:
+    video = formats == "VIDEO"
+    links = "" if video else "".join(f'<li><a href="/dashboard/download?productId={pid}&amp;downloadFormat={code}">download '
+                                     f'{code.lower()}</a></li>' for code in formats)
+    meap = f'<div class="meap-last-updated">version: {version}, last updated: 2026-11-02</div>' if version else ""
+    return (f'<tr class="license-row" is-meap="{str(bool(version)).lower()}" is-book="{str(not video).lower()}" '
+            f'is-video="{str(video).lower()}"><td class="product-title-column" data-sort="{title}">'
+            f'<div class="col-xs-2 col-md-1 product-cover-image-column"><a href="/books/book-{pid}"><img class="product-cover-'
+            f'image img-responsive lazyload" loading="lazy" data-src="https://images.manning.example/{pid}.png" /></a></div>'
+            f'<div class="col-xs-10 col-md-11 product-data-column"><div class="row"><div class="col-xs-12 col-md-8">'
+            f'<div class="title-column"><div><div class="product-title">{title}<span class="badge-space"></span></div>{meap}'
+            f'<div class="product-authorship">{wrote}</div></div></div></div><div class="col-md-4 control-column">'
+            f'<div class="downloads-and-more"><div class="dropdown"><a href="#" class="dropdown-toggle">get</a>'
+            f'<ul class="dropdown-menu">{links}<li><a href="/dashboard/startDropboxLinkProcess" name="dropboxAuth">authorize '
+            f'Dropbox</a></li></ul></div></div></div></div></div></td></tr>')
+
+
+def manning_listing(books: dict | None = None) -> str:
+    rows = "".join(manning_row(pid, *book) for pid, book in (MANNING_BOOKS if books is None else books).items())
+    return f"<table>{rows}</table><script>$('.live-test-link').on('click', function (e) {{}});</script>"
+
+
+class ManningSite:
+    """www.manning.com's dashboard for the made-up books, and their files on S3 behind its signed links. gone: product
+    ids whose file it no longer has (404); expired_once: those whose first S3 link is refused (403); logged_in False:
+    every page sends you to sign in."""
+
+    def __init__(self, books: dict | None = None):
+        self.books = MANNING_BOOKS if books is None else books
+        self.logged_in = True
+        self.gone: set[int] = set()
+        self.expired_once: set[int] = set()
+        self.links = 0
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        host, path = request.url.host, request.url.path
+        if host == "www.manning.com":
+            if not self.logged_in or f"JSESSIONID={MANNING_COOKIE}" not in request.headers.get("cookie", ""):
+                return httpx.Response(303, headers={"location": "https://login.manning.com/login?service=x"})
+            if path == "/dashboard/getLicensesAjax":
+                assert request.headers.get("x-requested-with") == "XMLHttpRequest"
+                return httpx.Response(200, text=manning_listing(self.books))
+            if path == "/dashboard/download":
+                pid, code = int(request.url.params["productId"]), request.url.params["downloadFormat"]
+                book = self.books.get(pid)
+                if pid in self.gone or not book or book[3] == "VIDEO" or code not in book[3]:
+                    return httpx.Response(404, text="<html>Not found</html>")
+                self.links += 1
+                return httpx.Response(302, headers={"location": f"https://manning-stamped.s3.amazonaws.com/900/v1/{pid}/{code}"
+                                                                f"?X-Amz-Expires=300&X-Amz-Signature=s{self.links}"})
+        if host == "manning-stamped.s3.amazonaws.com":
+            _, _, _, pid, code = path.split("/")
+            if int(pid) in self.expired_once:
+                self.expired_once.discard(int(pid))
+                return httpx.Response(403, text="<Error><Code>AccessDenied</Code></Error>")
+            data = self.books[int(pid)][3][code]
+            return httpx.Response(200, content=data, headers={"etag": f'"{hashlib.md5(data).hexdigest()}"'})
+        return httpx.Response(404)
+
+
 # ---- the library page's code, under node -----------------------------------------------------------------------------
 
 def page_part(start: str, end: str) -> str:

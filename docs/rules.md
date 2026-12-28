@@ -311,7 +311,7 @@ formats = []                 # the first a title has is offered; []: those of er
                              # then of ereader, of any size: the e-reader's list decides
 max_mb = 63                  # a bigger file isn't offered: mostly image-heavy
 skip_tablet = true           # titles suggested for a tablet (their kind, or [devices]) are left out
-pdf_from = ["humble", "storybundle", "drivethrurpg"]  # PDFs only from these sources, by folder name; "any": from everywhere
+pdf_from = ["humble", "storybundle", "drivethrurpg", "manning"]  # PDFs only from these sources, by folder name; "any": from everywhere
 
 [backup]                     # hylly backup
 target = ""                  # the backup's folder, by its full path, for a plain hylly backup (a timer's); "": none, so

@@ -760,6 +760,12 @@ def cmd_drivethrurpg(args) -> Ended | None:
     return _shop_download(args, "drivethrurpg", drivethrurpg.Library)
 
 
+def cmd_manning(args) -> Ended | None:
+    from . import manning
+
+    return _shop_download(args, "manning", manning.Library)
+
+
 def _kinds(given) -> frozenset[str] | None:
     """--kind's kinds, checked against the kinds in the rules (kinds.toml's [kinds.X], yours and --rules' too), as the
     command runs: None for none given."""
@@ -4304,7 +4310,7 @@ class _Reader:
 
 
 ONE_OBJECT = frozenset({  # with --json, these print one object, however they end (main), and their output goes to standard error
-    "humble download", "humble seed", "storybundle download",
+    "humble download", "humble seed", "storybundle download", "manning download",
     "drivethrurpg download", "itchio survey", "itchio download", "download", "add", "catalog", "tag suggest", "rules show",
     "rules try", "theme check", "copy", "copy check", "backup", "backup check", "restore", "server jobs"})
 _RUNS: list[dict] = []  # each main's run, the innermost last

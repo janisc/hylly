@@ -1,6 +1,6 @@
 """Saving and loading the shops' session cookies, and the keys of DriveThruRPG and the lookup sources.
 
-Humble: ory_session_stoiccohens510ht9xek (its sign-in's session). StoryBundle: _storybundle31_session. DriveThruRPG: an application key from
+Humble: ory_session_stoiccohens510ht9xek (its sign-in's session). StoryBundle: _storybundle31_session. Manning: JSESSIONID. DriveThruRPG: an application key from
 the account settings. Metron, Comic Vine and Google Books (metadata lookups): an API token and API keys. itch.io: an
 API key for the library, and the browser's login cookie (itchio) for the bundles' pages. All live next to each other
 in the logins folder (paths.logins_dir: in the data folder as it comes), outside the library and the program, each in the file
