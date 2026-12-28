@@ -3,7 +3,7 @@
 What changed in each version of Hylly, the newest first. How each part works is in the help page, the library page's
 **Help**.
 
-## Unreleased
+## 0.3.0 (2026-12-28)
 
 - An e-book's pages turn with a swipe again on a phone whose page was left zoomed in a little, too little to see:
   each swipe moved the page a few pixels and turned nothing, while taps still turned, until the app was
