@@ -3,7 +3,9 @@
 How the site works (2026-12-28, against an account holding one free e-book; what that couldn't show is marked so):
 - Sign-in is Manning's own CAS server, login.manning.com, whose page has a reCAPTCHA: Hylly never signs in itself.
   After it, www.manning.com keeps the session in its JSESSIONID cookie (32 characters, HttpOnly, with no expiry of its
-  own: it lasts as long as Manning keeps the session). Not signed in, the dashboard answers 303 to login.manning.com.
+  own: it lasts as long as Manning keeps the session, which ends after a while without use: one was refused about an
+  hour and a half after it was saved; the browser gets a new one by itself at its next click on the site, signing in
+  again through the CAS server). Not signed in, the dashboard answers 303 to login.manning.com.
   The CAS server's own TGC cookie is likely tied to the browser that got it, so it isn't the login here.
 - The dashboard page is a shell; its own script loads the list from dashboard/getLicensesAjax?order=purchaseDate&
   sort=desc&filter=all with the header X-Requested-With: XMLHttpRequest, as LISTING asks: HTML, every item in one

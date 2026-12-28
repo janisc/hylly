@@ -704,7 +704,8 @@ def _run_jobs(root, manifest, jobs, *, refresh, workers: int, failures: str, lin
             runs.progress(line)
         _to_log(log_path, label, line)
 
-    log(f"Run started: {many(len(jobs), 'file')}, {size_words(need)}, {workers} at a time. Ctrl-C stops safely.")
+    log(f"Run started: {many(len(jobs), 'file')}, {sizes(need, [j.size for j in jobs])}, {workers} at a time. Ctrl-C "
+        "stops safely.")
     for line in notes or []:
         log(line, terminal=False)
     downloader = dl.Downloader(root, manifest, refresh=refresh, workers=workers, log=log, link_refreshes=link_refreshes,
@@ -1085,7 +1086,7 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
                    if args.dry_run else {}))
         print(
             f"{many(len(titles), 'title')}, {many(files, 'file')}" + (f" (snapshot {snap.name})" if snap else "") + ". To download: "
-            f"{many(sel.titles, 'title')}, {many(len(sel.pending), 'file')}, {about}{size_words(size)}. Already done: "
+            f"{many(sel.titles, 'title')}, {many(len(sel.pending), 'file')}, {about}{sizes(size, [f.size for _, f, _, _ in sel.pending])}. Already done: "
             f"{many(sel.done, 'file')}."
             + (f" Tried again among them: {many(sel.substituted, 'file')} with another format in "
                f"{'its' if sel.substituted == 1 else 'their'} place." if sel.substituted else "")
@@ -1200,6 +1201,17 @@ def _shop_download(args, shop_id: str, library, skip=None) -> Ended | None:
     return ended
 
 
+def sizes(total: int, each: list[int]) -> str:
+    """What the files to download take, in words: the sizes listed, and how many files the shop lists none for, so that
+    a shop that lists no sizes (Manning) isn't said to bring nothing."""
+    unlisted = sum(1 for size in each if not size)
+    if not unlisted:
+        return size_words(total)
+    if unlisted == len(each):
+        return "sizes not listed"
+    return f"{size_words(total)} and {many(unlisted, 'file')} of a size not listed"
+
+
 def _from_the_list(shop, given, sel, size: int, about: str) -> None:
     """What a list says, in one sentence (docs/downloads.md): its rows of this shop, how many ticked, how many to
     download and how much, and how many of the ticked are in the library already. Without a list (a dry run), the list
@@ -1215,7 +1227,7 @@ def _from_the_list(shop, given, sel, size: int, about: str) -> None:
         rows, ticks = len(sel.rows), sum(ticked(r[3], r[4]) for r in sel.rows)
         here = sum(1 for r in sel.rows if r[6] and ticked(r[3], r[4]))
         head = "From the list the rules make"
-    print(f"{head}: {_list_rows(rows, ticks)}: {len(sel.pending):,} to download ({about}{size_words(size)}), {here:,} in "
+    print(f"{head}: {_list_rows(rows, ticks)}: {len(sel.pending):,} to download ({about}{sizes(size, [f.size for _, f, _, _ in sel.pending])}), {here:,} in "
           "the library already.")
 
 

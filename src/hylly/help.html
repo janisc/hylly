@@ -631,7 +631,7 @@ hylly catalog                 # shows them in the library page</pre>
 <li>Sign in on manning.com and open your dashboard.</li>
 <li>Copy the value of the <code>JSESSIONID</code> cookie of www.manning.com (where each browser keeps it: <a href="#not-logged-in">a shop's login again</a>), and run <code>hylly login manning --clipboard</code>. It says how many books your dashboard lists.</li>
 </ol>
-<p>That cookie is Manning's own session in your browser: logging out of manning.com there ends it, so close the tab instead. Manning may also end it after a while; a run then stops and asks for a fresh one, as with every shop.</p>
+<p>That cookie is Manning's own session in your browser, and it lasts only while you use the site: Manning ends it after a while without use, within an hour or two, and logging out ends it at once. So save a fresh one right before a Manning download: click anywhere on manning.com (the browser signs you in again by itself, with a new cookie), copy it, run <code>hylly login manning</code>, then <code>hylly manning download</code>. A run whose cookie has ended stops and asks for a fresh one; <code>hylly download</code> goes on with the other shops.</p>
 <p><b>Then, whenever you like:</b></p>
 <pre>hylly manning download --dry-run  # what would be downloaded
 hylly manning download            # downloads it; Ctrl+C stops, running it again continues

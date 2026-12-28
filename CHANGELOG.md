@@ -28,7 +28,9 @@ What changed in each version of Hylly, the newest first. How each part works is 
   there or redeemed from a Humble bundle, and the free e-books you have asked for on manning.com, one format
   of each (the first of your `[download]` list that Manning offers: the EPUB of a programming book, else the
   PDF), each checked by the MD5 its file server gives. An early-access book's new version comes with
-  `--update`. Its login is your browser's session cookie: `hylly login manning`.
+  `--update`. Its login is your browser's session cookie, `hylly login manning`, which Manning ends after a
+  while without use: save a fresh one right before a Manning download. A download's lines say "sizes not
+  listed" for files whose size the shop doesn't list (Manning lists none), instead of "0 bytes".
 - Hylly takes pull requests now, read with care rather than quickly: CONTRIBUTING.md says how to send a change,
   each commit signed off under the Developer Certificate of Origin. Anything bigger than a small fix starts with an
   issue.
