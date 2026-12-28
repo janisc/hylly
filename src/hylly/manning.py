@@ -10,20 +10,20 @@ How the site works (2026-12-28, against an account holding one free e-book; what
   answer, no pages. Each item is a tr.license-row, marked is-book, is-meap and is-video, with its title
   (.product-title, and the cell's data-sort), who wrote it (.product-authorship: "With chapters selected by ..." for a
   free e-book), its cover (img data-src), its page (/books/<slug>) and a link per format offered:
-  dashboard/download?productId=N&downloadFormat=PDF, EPUB, EPUB3 or KINDLE. No date, size or checksum is listed.
+  dashboard/download?productId=N&downloadFormat=PDF, EPUB, EPUB3 or another format. No date, size or checksum is listed.
 - A free e-book requested on manning.com/free-ebooks comes into the dashboard as PDF only.
 - A file's link answers 302 to a signed Amazon S3 link (bucket manning-stamped: each copy made for the account when
   it is first asked for), which gives the exact length, an ETag that is the file's MD5, and ranges. The file's name
   comes only in S3's Content-Disposition, so Hylly names it by its title.
 - Not seen on this account, from an open-source downloader's parser (iliyan-s-petkov/Manning-Publications-Ebooks-
-  Downloader, 2026): EPUB, EPUB3 and KINDLE links, and an early-access (MEAP) book's version, in .meap-last-updated
+  Downloader, 2026): EPUB, EPUB3 and the other formats' links, and an early-access (MEAP) book's version, in .meap-last-updated
   ("version: 5, last updated: 2026-09-14"). Video courses and liveProjects have no format links, and are left out.
 - Gently: the same downloader waits two seconds between downloads and warns that fast requests can get an address
   blocked for a while, so this asks every two seconds.
 
 On the shops' core (shopping.py): its own is the session, the list read into titles, one file of each (the best of the
-formats it offers by your [download] lists: a Kindle file is never taken, as its kind isn't known before it comes and
-the same book's EPUB or PDF is there), an early-access book's version as what tells a changed file, and the link.
+formats it offers by your [download] lists, PDF or EPUB: a file of another format is never taken, as its kind isn't
+known before it comes and the same book's EPUB or PDF is there), an early-access book's version as what tells a changed file, and the link.
 """
 
 from __future__ import annotations
@@ -47,8 +47,8 @@ LISTING = "/dashboard/getLicensesAjax?isDropboxIntegrated=&order=purchaseDate&so
 DOWNLOAD = "/dashboard/download"
 PACE = 2.0  # seconds between requests
 PUBLISHER = "Manning Publications"
-# The formats a title is offered in, as the dashboard's links name them, and what each is saved as: a Kindle file is
-# none of them, its kind (MOBI, AZW3, KFX) not known before it comes. EPUB before EPUB 3, which wins a tie
+# The formats a title is offered in, as the dashboard's links name them, and what each is saved as: any other format is
+# none of them, its kind not known before it comes. EPUB before EPUB 3, which wins a tie
 FORMATS = {"EPUB": ("epub", "EPUB"), "EPUB3": ("epub", "EPUB 3"), "PDF": ("pdf", "PDF")}
 
 BOOK = re.compile(r'<div[^>]*class="[^"]*\bproduct-data-column\b')  # an item of the list, for the login's count
@@ -125,7 +125,7 @@ def parse_listing(page: str) -> tuple[list[Item], list[tuple[str, str]]]:
 
 def titles_of(items: list[Item]) -> list[shopping.Title]:
     """Each book as the shops' core takes it: its one file, the best of the formats offered by your [download] lists
-    for its kind (plan.choose); a book offered in none of FORMATS (a Kindle file alone) has none. Who made it, as the
+    for its kind (plan.choose); a book offered in none of FORMATS (another format alone) has none. Who made it, as the
     catalog's publisher, is Manning; its folder, under the shop's, who wrote it (Title.under). An early-access book's
     version is kept in its records (listed_version), to tell a new one by (File.current)."""
     from .plan import choose

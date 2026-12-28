@@ -11,7 +11,7 @@ from hylly.logins import AuthError, ShopError
 
 REAL_MANNING, REAL_DOWNLOADER = manning.Manning, download.Downloader  # as they are, before a test stands in for them
 
-COOKIE = "made-up-session-0123456789"
+COOKIE = "s" * 32
 LISTING = ('<div class="row"><div class="col product-data-column"><div class="product-title">Lantern Wolf in Action'
            '</div><a href="/dashboard/download?productId=101&amp;downloadFormat=EPUB">epub</a></div>'
            '<div class="col product-data-column"><div class="product-title">Moonwake Patterns</div>'
@@ -88,9 +88,9 @@ def test_the_dashboard_s_list_is_read_into_its_books_and_their_formats():
     assert unreadable == [] and [i.key for i in items] == [101, 102, 103, 104]
     wolf, moon, lanterns, quiet = items
     assert (wolf.title, wolf.authors, wolf.formats, wolf.version) == ("Lantern Wolf in Action", "Ann Writer and Cy Maker",
-                                                                      ["EPUB", "PDF", "KINDLE"], "")
+                                                                      ["EPUB", "PDF", "MOBI"], "")
     assert wolf.cover == "https://images.manning.example/101.png"
-    assert moon.version == "3" and lanterns.authors == "Ann Writer" and quiet.formats == ["KINDLE"]
+    assert moon.version == "3" and lanterns.authors == "Ann Writer" and quiet.formats == ["MOBI"]
 
 
 def test_a_row_that_can_t_be_read_is_said_so_and_the_others_are_read():
@@ -103,10 +103,10 @@ def test_a_row_that_can_t_be_read_is_said_so_and_the_others_are_read():
     assert manning.parse_listing("<html>Something else</html>") == ([], [])
 
 
-def test_each_book_comes_in_one_format_the_best_by_your_lists_and_never_as_a_kindle_file():
+def test_each_book_comes_in_one_format_the_best_by_your_lists_and_never_in_another():
     """A tech book is read on the e-reader: its list puts EPUB first, so the EPUB of a book offered as EPUB and PDF,
-    the PDF of one offered as PDF alone, and nothing of one offered only as a Kindle file, whose kind (MOBI, AZW3, KFX)
-    isn't known before it comes. Each file is named by its title, its folder by who wrote it, its publisher Manning."""
+    the PDF of one offered as PDF alone, and nothing of one offered only in another format, whose kind isn't known
+    before it comes. Each file is named by its title, its folder by who wrote it, its publisher Manning."""
     from helpers import manning_listing
 
     titles = manning.titles_of(manning.parse_listing(manning_listing())[0])

@@ -2146,7 +2146,7 @@ EVERY_SHOP_S_FILES = {  # what a first run to an empty library brings from each 
     "drivethrurpg": ["Crew Sheet.pdf", "Referee Rulebook.pdf", "Referee Screen.pdf"],
     "itchio": ["guide.epub", "guide.pdf", "hexcrawl.pdf", "issue1.cbz", "maps.zip", "rules.pdf"],
     "manning": ["Exploring Lanterns.pdf", "Lantern Wolf in Action.epub", "Moonwake Patterns.epub"],  # one format of each, the
-    # e-reader's for a tech book; the Kindle file alone none, the video course none
+    # e-reader's for a tech book; one in another format alone none, the video course none
 }
 
 

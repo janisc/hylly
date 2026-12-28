@@ -1119,13 +1119,13 @@ class StoryBundleSite:
 
 # ---- Manning, made up: its dashboard's list as the real one is shaped (manning.py), and its files on "S3" -----------
 
-MANNING_COOKIE = "0123456789ABCDEF0123456789ABCDEF"  # a Java session's id, 32 characters
+MANNING_COOKIE = "m" * 32  # as long as a Java session's id
 MANNING_BOOKS = {  # product id: (title, who wrote it, early-access version or "", {format: file}); "VIDEO": a course
     101: ("Lantern Wolf in Action", "Ann Writer and Cy Maker", "", {"EPUB": blob(3100, 3), "PDF": blob(5100, 5, "pdf"),
-                                                                    "KINDLE": blob(3000, 7)}),
+                                                                    "MOBI": blob(3000, 7)}),
     102: ("Moonwake Patterns", "Eve Designer", "3", {"PDF": blob(4200, 9, "pdf"), "EPUB": blob(2200, 11)}),
     103: ("Exploring Lanterns", "With chapters selected by Ann Writer", "", {"PDF": blob(2600, 13, "pdf")}),
-    104: ("Quiet Engineers", "Cy Maker", "", {"KINDLE": blob(1500, 15)}),  # a Kindle file alone: none taken
+    104: ("Quiet Engineers", "Cy Maker", "", {"MOBI": blob(1500, 15)}),  # a format Hylly doesn't take, alone: none
     105: ("Lantern Wolf, the Video", "Ann Writer", "", "VIDEO"),
 }
 
