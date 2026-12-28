@@ -22,8 +22,8 @@ What changed in each version of Hylly, the newest first. How each part works is 
   whatever its name or folder there. So a library another program downloaded isn't downloaded again.
   StoryBundle and Manning list no MD5, so their books still come from the shop. A file itch.io or
   DriveThruRPG lists with a size other than its own was downloaded again though its MD5 matched; it's taken
-  as it is now, as a download takes it. `hylly humble seed` refuses a folder that overlaps the library, and passes over a folder
-  it isn't allowed to read instead of stopping there.
+  as it is now, as a download takes it. `hylly humble seed` refuses a folder that overlaps the library, and
+  passes over a folder it isn't allowed to read instead of stopping there.
 - Manning, a new shop: `hylly manning download` downloads the books in your Manning dashboard, those bought
   there or redeemed from a Humble bundle, and the free e-books you have asked for on manning.com, one format
   of each (the first of your `[download]` list that Manning offers: the EPUB of a programming book, else the

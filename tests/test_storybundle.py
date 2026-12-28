@@ -415,8 +415,10 @@ def test_the_oldest_bundle_s_books_come_first_and_a_book_in_two_comes_in_the_old
 def test_a_run_says_how_many_books_are_in_more_than_one_bundle(command, capsys):
     assert command.run("--dry-run") == (0, "")
     out = capsys.readouterr().out
-    assert ("4 titles, 4 files. To download: 3 titles, 3 files, about 419.4 KB. Already done: 0 files. Listed more than once: 1, "
-            "each taken once.\n  storybundle/The Example Newsletter Bonus/Day of the Lantern\n") in out and not command.posts
+    # the newsletter's bonus books are listed with no size: said apart, not as nothing
+    assert ("4 titles, 4 files. To download: 3 titles, 3 files, about 419.4 KB and 2 files of a size not listed. "
+            "Already done: 0 files. Listed more than once: 1, each taken once.\n"
+            "  storybundle/The Example Newsletter Bonus/Day of the Lantern\n") in out and not command.posts
 
 
 def test_storybundle_turning_every_link_request_away_stops_the_run_as_the_downloads_do(command, monkeypatch):

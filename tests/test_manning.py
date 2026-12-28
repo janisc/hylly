@@ -173,12 +173,12 @@ def test_a_run_files_each_book_by_who_wrote_it_checked_by_s3_s_md5(tmp_path, mon
     moon = found["manning/Eve Designer/Moonwake Patterns/Moonwake Patterns.epub"]
     assert moon["listed_version"] == "3" and moon["md5_source"] == "cdn" and moon["md5_ok"] is True
     assert moon["md5"] == hashlib.md5(MANNING_BOOKS[102][3]["EPUB"]).hexdigest() and moon["shop_id"] == "manning:102:EPUB"
-    assert MANNING_COOKIE_NOT_SENT_TO_S3(asked)
+    assert cookie_not_sent_to_s3(asked)
     code, _, again = run(monkeypatch, tmp_path)
     assert code == 0 and [r.url.path for r in again] == ["/dashboard/getLicensesAjax"]  # the list alone: nothing to fetch
 
 
-def MANNING_COOKIE_NOT_SENT_TO_S3(asked) -> bool:
+def cookie_not_sent_to_s3(asked) -> bool:
     """The session's cookie goes to www.manning.com alone, never to the file host."""
     from helpers import MANNING_COOKIE
 
